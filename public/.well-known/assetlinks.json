@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.powerstage.provisioning",
+      "sha256_cert_fingerprints": [
+        "14:6D:E9:7D:0F:52:AB:E0:85:42:86:E0:23:7C:9F:76:8E:60:50:5F:5A:36:10:4F:45:22:E6:F6:C1:23:45:67"
+      ]
+    }
+  }
+]

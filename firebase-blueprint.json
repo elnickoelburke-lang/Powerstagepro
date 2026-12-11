@@ -1,0 +1,1563 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated operator account profile and role record isolated per UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching document ID."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "description": "Verified Google account email address."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Operator display name."
+        },
+        "photoURL": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 512,
+          "description": "Optional operator avatar URL."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["engineer"],
+          "description": "Immutable client-assigned standard operator role."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when user profile was first registered."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when user profile was last updated."
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "MasterLedgerRecord": {
+      "title": "MasterLedgerRecord",
+      "description": "Known-Good Forensic Acquisition Master Hash Ledger baseline entry owned by an authenticated examiner.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Unique baseline record identifier."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the owning forensic examiner."
+        },
+        "caseNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Forensic case identifier."
+        },
+        "imei": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32,
+          "description": "Target device IMEI or hardware serial."
+        },
+        "deviceModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Target device OEM model."
+        },
+        "extractionFile": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 180,
+          "description": "Evidence container filename."
+        },
+        "extractionType": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100,
+          "description": "Acquisition extraction method classification."
+        },
+        "expectedSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "Known-good 64-hex lowercase SHA-256 digest."
+        },
+        "expectedMd5": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32,
+          "pattern": "^([a-f0-9]{32})?$",
+          "description": "Optional known-good 32-hex MD5 digest."
+        },
+        "expectedBytes": {
+          "type": "number",
+          "description": "Expected extraction image size in bytes."
+        },
+        "recordedAtIso": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "ISO-8601 acquisition baseline timestamp."
+        },
+        "source": {
+          "type": "string",
+          "enum": ["live_acquisition", "seeded_baseline", "imported_ledger", "examiner_enrolled"],
+          "description": "Origin classification of the known-good baseline."
+        },
+        "operator": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Lead examiner name recorded on baseline."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of record creation."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "caseNumber",
+        "imei",
+        "deviceModel",
+        "extractionFile",
+        "extractionType",
+        "expectedSha256",
+        "expectedMd5",
+        "expectedBytes",
+        "recordedAtIso",
+        "source",
+        "operator",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LmsProgress": {
+      "title": "LmsProgress",
+      "description": "Persistent LMS curriculum lesson completion, assessment scores, and operator notes per user.",
+      "type": "object",
+      "properties": {
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning this LMS progress record."
+        },
+        "learnerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Technician or examiner display name."
+        },
+        "learnerRole": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "description": "Operational role title."
+        },
+        "badgeId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Operator badge code."
+        },
+        "completedLessons": {
+          "type": "array",
+          "description": "Bounded list of completed LMS lesson IDs (max 100)."
+        },
+        "quizScores": {
+          "type": "object",
+          "description": "Map of courseId to score percentage, pass boolean, and completion ISO timestamp."
+        },
+        "notesByLesson": {
+          "type": "object",
+          "description": "Map of lessonId to technician study notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerUid",
+        "learnerName",
+        "learnerRole",
+        "badgeId",
+        "completedLessons",
+        "quizScores",
+        "notesByLesson",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PostureAuditReport": {
+      "title": "PostureAuditReport",
+      "description": "Saved Mobile Threat Posture Audit digest covering Overlay, USB/Physical, and Zero-Click probes.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Audit report document identifier."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the auditing operator."
+        },
+        "auditedAtIso": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "description": "ISO-8601 timestamp when posture audit completed."
+        },
+        "deviceModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Audited handset or baseline profile name."
+        },
+        "executionMode": {
+          "type": "string",
+          "enum": ["LIVE_USB_SILICON", "OFFLINE_BASELINE_AUDIT"],
+          "description": "Transport mode used during probe execution."
+        },
+        "overallScore": {
+          "type": "number",
+          "description": "Computed defense posture score between 0 and 100."
+        },
+        "categoryStatus": {
+          "type": "object",
+          "description": "Severity summary map across overlay, usb_physical, and zero_click."
+        },
+        "findings": {
+          "type": "array",
+          "description": "Bounded list of structured probe findings."
+        },
+        "remediationScript": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 4000,
+          "description": "Generated ADB shell remediation snippet."
+        },
+        "reportSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "WebCrypto SHA-256 posture digest seal."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "auditedAtIso",
+        "deviceModel",
+        "executionMode",
+        "overallScore",
+        "categoryStatus",
+        "findings",
+        "remediationScript",
+        "reportSha256",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedSqlQueryRecord": {
+      "title": "SavedSqlQueryRecord",
+      "description": "Examiner-saved forensic SQLite SELECT query synchronized across workstation benches.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "sql": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000
+        },
+        "databaseFile": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["id", "ownerUid", "name", "sql", "databaseFile", "createdAtIso", "createdAt", "updatedAt"]
+    },
+    "EncryptedArchiveManifest": {
+      "title": "EncryptedArchiveManifest",
+      "description": "Chain-of-custody manifest for an AES-256-GCM encrypted evidence package.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "caseNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "fileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 180
+        },
+        "mimeType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "plaintextSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "plaintextBytes": {
+          "type": "number"
+        },
+        "ciphertextBytes": {
+          "type": "number"
+        },
+        "kdf": {
+          "type": "string",
+          "enum": ["PBKDF2-SHA256+HKDF-SHA256", "HKDF-SHA256"]
+        },
+        "aad": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "createdAtUtc": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "caseNumber",
+        "fileName",
+        "mimeType",
+        "plaintextSha256",
+        "plaintextBytes",
+        "ciphertextBytes",
+        "kdf",
+        "aad",
+        "createdAtUtc",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WorkspaceComplianceRecord": {
+      "title": "WorkspaceComplianceRecord",
+      "description": "Typed owner-isolated audit record for NIST erasures, QC certifications, outreach relays, and webhook events.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "recordType": {
+          "type": "string",
+          "enum": ["nist_erasure", "qc_audit", "outreach_receipt", "webhook_event"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140
+        },
+        "referenceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "digestSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 400
+        },
+        "recordedAtIso": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "sharedWithEmails": {
+          "type": "array",
+          "description": "Optional bounded list (max 25) of lowercase team member emails authorized to read this shared record."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "recordType",
+        "title",
+        "referenceId",
+        "digestSha256",
+        "summary",
+        "recordedAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FleetBatch": {
+      "title": "FleetBatch",
+      "description": "Pallet or warehouse staging batch tracking target count, OEM profile, staging method, and completion status.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "batchCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "siteName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "oemProfileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "oemProfileName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "targetCount": {
+          "type": "number"
+        },
+        "stagingMethod": {
+          "type": "string",
+          "enum": [
+            "six_tap_qr",
+            "webusb_adb",
+            "cloud_relay_adb",
+            "local_bridge_adb",
+            "zebra_stagenow",
+            "afw_code",
+            "zero_touch"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "completed", "archived"]
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "sharedWithEmails": {
+          "type": "array",
+          "description": "Optional bounded list (max 25) of lowercase team member emails granted shared team workspace access."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "batchCode",
+        "siteName",
+        "oemProfileId",
+        "oemProfileName",
+        "targetCount",
+        "stagingMethod",
+        "status",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "FleetDeviceRecord": {
+      "title": "FleetDeviceRecord",
+      "description": "Individual staged or provisioned device entry persisted in cloud inventory with optional parent batch reference and ECDSA receipt linkage.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "batchId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128,
+          "pattern": "^([a-zA-Z0-9_\\-]+)?$"
+        },
+        "batchCode": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "serialNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "imei": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 32
+        },
+        "deviceModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "manufacturer": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "oemProfileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "androidVersion": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "stagingMethod": {
+          "type": "string",
+          "enum": [
+            "six_tap_qr",
+            "webusb_adb",
+            "cloud_relay_adb",
+            "local_bridge_adb",
+            "zebra_stagenow",
+            "afw_code",
+            "zero_touch"
+          ]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["staged", "verified", "failed", "quarantined"]
+        },
+        "technician": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "receiptId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "receiptSha256": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64,
+          "pattern": "^([a-f0-9]{64})?$"
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "stagedAtIso": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "sharedWithEmails": {
+          "type": "array",
+          "description": "Optional bounded list (max 25) of lowercase team member emails granted shared team workspace access."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "batchId",
+        "batchCode",
+        "serialNumber",
+        "imei",
+        "deviceModel",
+        "manufacturer",
+        "oemProfileId",
+        "androidVersion",
+        "stagingMethod",
+        "status",
+        "technician",
+        "receiptId",
+        "receiptSha256",
+        "notes",
+        "stagedAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UemBlueprintRecord": {
+      "title": "UemBlueprintRecord",
+      "description": "Cloud-persisted Enterprise UEM Blueprint combining unified SOTI/Intune/Workspace ONE/Esper settings, Freestyle workflow steps, and Canary rollout pipeline stages.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "fleetGroup": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "oemConfigVendor": {
+          "type": "string",
+          "enum": ["zebra", "samsung_ksp", "honeywell", "datalogic"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["draft", "published", "archived"]
+        },
+        "version": {
+          "type": "number"
+        },
+        "blueprint": {
+          "type": "object",
+          "description": "Native map storing unified UEM policy settings."
+        },
+        "freestyleSteps": {
+          "type": "array",
+          "description": "Bounded list of Workspace ONE Freestyle Orchestrator steps (max 30)."
+        },
+        "canaryStages": {
+          "type": "array",
+          "description": "Bounded list of Esper Canary Rollout Pipeline rings (max 10)."
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "sharedWithEmails": {
+          "type": "array",
+          "description": "Optional bounded list (max 25) of lowercase team member emails authorized to read this shared blueprint."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "name",
+        "fleetGroup",
+        "oemConfigVendor",
+        "status",
+        "version",
+        "blueprint",
+        "freestyleSteps",
+        "canaryStages",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "TeamMemberRecord": {
+      "title": "TeamMemberRecord",
+      "description": "Admin-managed RBAC team roster entry controlling Admin, Fleet Engineer, Bench Technician, and Auditor privileges.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 160,
+          "pattern": "^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "fleet_engineer", "bench_tech", "auditor"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "revoked"]
+        },
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "addedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "adminReaders": {
+          "type": "array",
+          "description": "Bounded list (max 15) of lowercase admin emails allowed to query team roster entries."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "email",
+        "displayName",
+        "role",
+        "status",
+        "workspaceId",
+        "addedBy",
+        "adminReaders",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "OrgGovernanceConfig": {
+      "title": "OrgGovernanceConfig",
+      "description": "Organization-wide governance policy controlling email domain allowlist, shared team workspace mode, and immutable compliance retention.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "enum": ["governance"]
+        },
+        "organizationName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "allowedDomains": {
+          "type": "array",
+          "description": "Bounded list (max 10) of lowercase allowed corporate email domains. Empty means open to verified Google accounts."
+        },
+        "enforceImmutableReceipts": {
+          "type": "boolean"
+        },
+        "sharedWorkspaceEnabled": {
+          "type": "boolean"
+        },
+        "defaultNewMemberRole": {
+          "type": "string",
+          "enum": ["fleet_engineer", "bench_tech", "auditor"]
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "organizationName",
+        "allowedDomains",
+        "enforceImmutableReceipts",
+        "sharedWorkspaceEnabled",
+        "defaultNewMemberRole",
+        "updatedBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "AmapiEnterpriseRecord": {
+      "title": "AmapiEnterpriseRecord",
+      "description": "Cloud-persisted Google Android Management API enterprise binding, reusable policy snapshots, and custom afw# DPC readiness metadata.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "enterpriseName": {
+          "type": "string",
+          "minLength": 14,
+          "maxLength": 96,
+          "pattern": "^enterprises\\/[a-zA-Z0-9_\\-]{3,80}$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "projectId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "primaryPolicyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "policies": {
+          "type": "array",
+          "description": "Bounded list (max 25) of saved AMAPI policy objects."
+        },
+        "customDpcTag": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "customDpcPackage": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 140
+        },
+        "sharedWithEmails": {
+          "type": "array",
+          "description": "Optional bounded list (max 25) of lowercase team member emails granted shared team read access."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "enterpriseName",
+        "displayName",
+        "projectId",
+        "primaryPolicyId",
+        "policies",
+        "customDpcTag",
+        "customDpcPackage",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MdmActivationCodeDoc": {
+      "title": "MdmActivationCodeDoc",
+      "description": "Cloud-persisted MDM activation code, live afw#setup AMAPI token ledger, custom pre-settings, and carrier APN/LPA metadata (excluding volatile Wi-Fi passphrases).",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "activationCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "afwCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "platform": {
+          "type": "string",
+          "enum": [
+            "intune",
+            "android_amapi",
+            "soti",
+            "workspace_one",
+            "esper",
+            "samsung_kme",
+            "apple_abm_mdm",
+            "custom_dpc"
+          ]
+        },
+        "label": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "siteOrFleet": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "enterpriseName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 96
+        },
+        "policyName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "dpcPackage": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 140
+        },
+        "dpcComponent": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 200
+        },
+        "downloadUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 320
+        },
+        "signatureChecksum": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "enrollmentServerUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 320
+        },
+        "groupId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "wifiSsid": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64
+        },
+        "targetSerialOrImei": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "maxUses": {
+          "type": "number"
+        },
+        "usedCount": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["active", "deployed", "expired", "revoked"]
+        },
+        "createdAtIso": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "expiresAtIso": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "signatureHex": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 128
+        },
+        "customPresettings": {
+          "type": "object",
+          "description": "Native map of custom device pre-settings rules and kiosk directives."
+        },
+        "carrierPreset": {
+          "type": "object",
+          "description": "Optional native map of carrier APN and SGP.22 eSIM LPA configuration."
+        },
+        "deployments": {
+          "type": "array",
+          "description": "Bounded list (max 40) of activation deployment history entries."
+        },
+        "sharedWithEmails": {
+          "type": "array",
+          "description": "Optional bounded list (max 25) of lowercase team member emails authorized to read this shared activation record."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "activationCode",
+        "afwCode",
+        "platform",
+        "label",
+        "siteOrFleet",
+        "enterpriseName",
+        "policyName",
+        "dpcPackage",
+        "dpcComponent",
+        "downloadUrl",
+        "signatureChecksum",
+        "enrollmentServerUrl",
+        "groupId",
+        "wifiSsid",
+        "targetSerialOrImei",
+        "maxUses",
+        "usedCount",
+        "status",
+        "createdAtIso",
+        "expiresAtIso",
+        "createdBy",
+        "signatureHex",
+        "customPresettings",
+        "deployments",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StagingPlaybook": {
+      "title": "StagingPlaybook",
+      "description": "Ordered multi-step command playbook persisted per owner and optionally shared across team roles.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "description": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "targetPlatform": {
+          "type": "string",
+          "enum": ["android", "ios", "any"]
+        },
+        "category": {
+          "type": "string",
+          "enum": ["warehouse_staging", "it_mdm", "bench_repair", "forensic_wipe", "custom"]
+        },
+        "steps": {
+          "type": "array",
+          "description": "Bounded ordered list (1..20) of command steps executed sequentially over DualPlaneCommandBus."
+        },
+        "sharedWithEmails": {
+          "type": "array",
+          "description": "Optional bounded list (max 25) of lowercase team member emails authorized to read this shared playbook."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "updatedAtIso": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "name",
+        "description",
+        "targetPlatform",
+        "category",
+        "steps",
+        "createdBy",
+        "updatedAtIso",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SignedComplianceCertificateDoc": {
+      "title": "SignedComplianceCertificateDoc",
+      "description": "Cloud-persisted ECDSA P-256 tamper-evident Wipe and QC compliance certificate synced per operator with immutable audit retention.",
+      "type": "object",
+      "properties": {
+        "certificateId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "issuedAtIso": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "kid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "sha256DigestHex": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "signatureBase64Url": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 512
+        },
+        "organization": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "technician": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "deviceOem": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "deviceModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "serialOrImei": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["android", "ios"]
+        },
+        "wipeStandard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "wipeResult": {
+          "type": "string",
+          "enum": ["PASS", "VERIFIED_READY"]
+        },
+        "qcChecksPassed": {
+          "type": "array",
+          "description": "Bounded list (max 24) of passed QC check labels."
+        },
+        "ownerConsentAttested": {
+          "type": "boolean"
+        },
+        "complianceScope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 320
+        },
+        "sharedWithEmails": {
+          "type": "array",
+          "description": "Optional bounded list (max 25) of lowercase team member emails authorized to read this certificate."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "certificateId",
+        "ownerUid",
+        "issuedAtIso",
+        "kid",
+        "sha256DigestHex",
+        "signatureBase64Url",
+        "organization",
+        "technician",
+        "deviceOem",
+        "deviceModel",
+        "serialOrImei",
+        "platform",
+        "wipeStandard",
+        "wipeResult",
+        "qcChecksPassed",
+        "ownerConsentAttested",
+        "complianceScope",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BenchQaRunDoc": {
+      "title": "BenchQaRunDoc",
+      "description": "Cloud-persisted real-device hardware Bench QA verification sign-off across Android USB/Termux, Desktop USB, and Apple iOS benches.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "deviceKey": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "oem": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "model": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "transport": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "signedOffBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "signedOffAtIso": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "passedChecks": {
+          "type": "array",
+          "description": "Bounded list (max 24) of hardware QA checks passed during bench sign-off."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "sharedWithEmails": {
+          "type": "array",
+          "description": "Optional bounded list (max 25) of lowercase team member emails authorized to read this QA run."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "deviceKey",
+        "oem",
+        "model",
+        "transport",
+        "signedOffBy",
+        "signedOffAtIso",
+        "passedChecks",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated operator account profile and PII."
+    },
+    "/master_ledger_records/{recordId}": {
+      "schema": { "$ref": "#/entities/MasterLedgerRecord" },
+      "description": "Known-Good Forensic Acquisition Master Hash Ledger entries synced per examiner."
+    },
+    "/lms_progress/{userId}": {
+      "schema": { "$ref": "#/entities/LmsProgress" },
+      "description": "Training & LMS module completion and assessment scores keyed by userId."
+    },
+    "/posture_audits/{auditId}": {
+      "schema": { "$ref": "#/entities/PostureAuditReport" },
+      "description": "Saved Mobile Threat Posture audit snapshots keyed by auditId and isolated by ownerUid."
+    },
+    "/saved_sql_queries/{queryId}": {
+      "schema": { "$ref": "#/entities/SavedSqlQueryRecord" },
+      "description": "Examiner-saved SQLite forensic SELECT queries isolated by ownerUid."
+    },
+    "/encrypted_archive_manifests/{manifestId}": {
+      "schema": { "$ref": "#/entities/EncryptedArchiveManifest" },
+      "description": "AES-256-GCM sealed forensic archive chain-of-custody manifests isolated by ownerUid."
+    },
+    "/workspace_records/{recordId}": {
+      "schema": { "$ref": "#/entities/WorkspaceComplianceRecord" },
+      "description": "Typed NIST wipe, QC audit, outreach dispatch, and webhook telemetry audit records with immutable retention support."
+    },
+    "/fleet_batches/{batchId}": {
+      "schema": { "$ref": "#/entities/FleetBatch" },
+      "description": "Cloud-persisted pallet and warehouse staging batches with optional team workspace sharing."
+    },
+    "/fleet_devices/{deviceId}": {
+      "schema": { "$ref": "#/entities/FleetDeviceRecord" },
+      "description": "Cloud-persisted fleet device inventory records linked to batches and ECDSA staging receipts, with team sharing and immutable verification retention."
+    },
+    "/uem_blueprints/{blueprintId}": {
+      "schema": { "$ref": "#/entities/UemBlueprintRecord" },
+      "description": "Cloud-persisted versioned Enterprise UEM Blueprints, Freestyle workflows, and Canary pipelines with RBAC and team sharing."
+    },
+    "/team_members/{memberEmail}": {
+      "schema": { "$ref": "#/entities/TeamMemberRecord" },
+      "description": "Admin-managed RBAC roster controlling additional Admins, Fleet Engineers, Bench Technicians, and Auditors."
+    },
+    "/org_settings/{settingId}": {
+      "schema": { "$ref": "#/entities/OrgGovernanceConfig" },
+      "description": "Organization governance configuration (email domain allowlist, shared workspace toggle, immutable compliance retention)."
+    },
+    "/amapi_enterprises/{enterpriseDocId}": {
+      "schema": { "$ref": "#/entities/AmapiEnterpriseRecord" },
+      "description": "Cloud-persisted Google Android Management API enterprise bindings, policy templates, and custom afw# DPC metadata."
+    },
+    "/mdm_activation_codes/{codeId}": {
+      "schema": { "$ref": "#/entities/MdmActivationCodeDoc" },
+      "description": "Cloud-persisted MDM activation codes, live afw#setup AMAPI token bindings, and deployment logs."
+    },
+    "/staging_playbooks/{playbookId}": {
+      "schema": { "$ref": "#/entities/StagingPlaybook" },
+      "description": "Multi-step staging playbooks persisted in Firestore and executed sequentially across DualPlaneCommandBus transports."
+    },
+    "/signed_certificates/{certificateId}": {
+      "schema": { "$ref": "#/entities/SignedComplianceCertificateDoc" },
+      "description": "Immutable ECDSA P-256 tamper-evident Wipe and QC compliance certificates persisted in cloud Firestore."
+    },
+    "/bench_qa_runs/{runId}": {
+      "schema": { "$ref": "#/entities/BenchQaRunDoc" },
+      "description": "Real-device hardware Bench QA verification sign-off records synced across mobile and desktop benches."
+    }
+  }
+}

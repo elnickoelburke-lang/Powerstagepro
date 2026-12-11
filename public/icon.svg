@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    {/* Dark Carbon Obsidian Background */}
+    <linearGradient id="bgGradRed" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#180306"/>
+      <stop offset="50%" stop-color="#0d0203"/>
+      <stop offset="100%" stop-color="#020001"/>
+    </linearGradient>
+
+    {/* Fiery Crimson Border */}
+    <linearGradient id="glowGradRed" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ff1744"/>
+      <stop offset="50%" stop-color="#dc2626"/>
+      <stop offset="100%" stop-color="#ff5722"/>
+    </linearGradient>
+
+    {/* Flowing Cape Ruby Gradient */}
+    <linearGradient id="capeGrad" x1="0%" y1="20%" x2="100%" y2="80%">
+      <stop offset="0%" stop-color="#ff2e56"/>
+      <stop offset="40%" stop-color="#e11d48"/>
+      <stop offset="80%" stop-color="#9f1239"/>
+      <stop offset="100%" stop-color="#4c0519"/>
+    </linearGradient>
+
+    {/* Intense Menacing Eye Glow */}
+    <filter id="eyeGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10" result="blur"/>
+      <feComposite in="SourceGraphic" in2="blur" operator="over"/>
+    </filter>
+  </defs>
+
+  {/* Outer Armored Plate */}
+  <rect width="512" height="512" rx="112" fill="url(#bgGradRed)"/>
+  <rect x="16" y="16" width="480" height="480" rx="96" fill="none" stroke="#450a0a" stroke-width="8"/>
+  <rect x="24" y="24" width="464" height="464" rx="88" fill="none" stroke="url(#glowGradRed)" stroke-width="3" stroke-opacity="0.6"/>
+
+  {/* =========================================================================
+      THE SUPERHERO BILLOWING CAPE (Behind the Android Shield)
+      ========================================================================= */}
+  {/* Cape Left Wing */}
+  <path d="M 140 180 C 80 210 20 260 12 340 C 4 410 20 460 10 490 C 50 450 90 420 120 460 C 140 400 160 360 180 340 Z" fill="url(#capeGrad)" opacity="0.95"/>
+  {/* Cape Right Wing */}
+  <path d="M 372 180 C 432 210 492 260 500 340 C 508 410 492 460 502 490 C 462 450 422 420 392 460 C 372 400 352 360 332 340 Z" fill="url(#capeGrad)" opacity="0.95"/>
+  {/* Cape Center Tails */}
+  <path d="M 200 430 L 235 495 L 256 460 L 277 495 L 312 430 Z" fill="url(#capeGrad)"/>
+
+  {/* Corner Hex Bolts */}
+  <circle cx="56" cy="56" r="12" fill="#7f1d1d"/>
+  <circle cx="456" cy="56" r="12" fill="#7f1d1d"/>
+  <circle cx="56" cy="456" r="12" fill="#7f1d1d"/>
+  <circle cx="456" cy="456" r="12" fill="#7f1d1d"/>
+
+  {/* Golden Cape Clasps on Shoulders */}
+  <circle cx="140" cy="190" r="18" fill="#f59e0b" stroke="#78350f" stroke-width="4"/>
+  <circle cx="372" cy="190" r="18" fill="#f59e0b" stroke="#78350f" stroke-width="4"/>
+
+  {/* Aggressive Devil Horn Antennae */}
+  <line x1="184" y1="160" x2="128" y2="84" stroke="url(#glowGradRed)" stroke-width="26" stroke-linecap="round" filter="url(#eyeGlow)"/>
+  <circle cx="128" cy="84" r="16" fill="#ff1744" filter="url(#eyeGlow)"/>
+
+  <line x1="328" y1="160" x2="384" y2="84" stroke="url(#glowGradRed)" stroke-width="26" stroke-linecap="round" filter="url(#eyeGlow)"/>
+  <circle cx="384" cy="84" r="16" fill="#ff1744" filter="url(#eyeGlow)"/>
+
+  {/* Armored Cyber Mask Head */}
+  <path d="M 144 200 C 144 140 190 120 256 120 C 322 120 368 140 368 200" fill="none" stroke="url(#glowGradRed)" stroke-width="24" stroke-linecap="round"/>
+
+  {/* ANGRY SLANTED V-BROW */}
+  <path d="M 160 190 L 256 230 L 352 190" fill="none" stroke="#ff1744" stroke-width="22" stroke-linecap="round" stroke-linejoin="round" filter="url(#eyeGlow)"/>
+
+  {/* FIERCE ANGRY RED SLANTED EYES (\ / angle) */}
+  <polygon points="176,210 236,236 226,256 166,230" fill="#ffffff" filter="url(#eyeGlow)"/>
+  <polygon points="176,210 236,236 226,256 166,230" fill="#ff1744"/>
+
+  <polygon points="336,210 276,236 286,256 346,230" fill="#ffffff" filter="url(#eyeGlow)"/>
+  <polygon points="336,210 276,236 286,256 346,230" fill="#ff1744"/>
+
+  {/* Jagged High-Speed Lightning Bolt / Demon Blade */}
+  <path d="M 288 230 L 192 344 L 256 344 L 224 436 L 336 312 L 272 312 Z" fill="url(#glowGradRed)" filter="url(#eyeGlow)"/>
+</svg>

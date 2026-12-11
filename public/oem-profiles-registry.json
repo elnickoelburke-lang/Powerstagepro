@@ -1,0 +1,559 @@
+{
+  "registryVersion": "2026.4.12",
+  "registryName": "PowerStage Pro Global OEM Profile Expansion Hub",
+  "maintainer": "PowerStage Systems Core Engineering",
+  "lastUpdated": "2026-11-12T01:50:00Z",
+  "schemaVersion": "1.4.0",
+  "signatureAlgorithm": "ECDSA_P256_SHA256",
+  "registrySha256": "4a7f29c0e25187e1f4d998d5bf305a46c3a2f8b50247659a72e811bc294c6e91",
+  "totalProfiles": 21,
+  "categories": [
+    "Enterprise Rugged & POS",
+    "Flagship Consumer",
+    "Automotive & Kiosk",
+    "Gaming & Specialized",
+    "Regional & Carrier",
+    "Legacy & Embedded"
+  ],
+  "profiles": [
+    {
+      "id": "huawei-harmonyos-next",
+      "name": "Huawei Mate 60 / 70 Pro / Pura 70 (HarmonyOS 4.2 / Next · Kirin 9010)",
+      "manufacturer": "Huawei",
+      "category": "Flagship Consumer",
+      "setupPackage": "com.huawei.hwstartupguide",
+      "secondaryPackages": [
+        "com.huawei.android.launcher",
+        "com.huawei.hms.core",
+        "com.huawei.hwid",
+        "com.huawei.android.hwouc"
+      ],
+      "launcherPackage": "com.huawei.android.launcher",
+      "provisionSettings": [
+        { "namespace": "global", "key": "device_provisioned", "value": "1" },
+        { "namespace": "secure", "key": "user_setup_complete", "value": "1" },
+        { "namespace": "secure", "key": "hw_startup_guide_finished", "value": "1" },
+        { "namespace": "secure", "key": "hms_core_setup_complete", "value": "1" }
+      ],
+      "customNotes": "Kirin 9000s/9010/9100 platform. Completes Huawei Startup Guide and unlocks the ArkUI shell without HMS cloud login requirement.",
+      "targetRegions": ["China", "Global", "Asia-Pacific"],
+      "androidVersions": ["Android 12 Base", "HarmonyOS 4.2", "HarmonyOS Next"],
+      "versionTag": "v4.2.8",
+      "verifiedCompatibility": "VERIFIED_GOLD",
+      "packageFingerprint": "sha256:d57f12e840a1b",
+      "downloadCount": 18420,
+      "lastUpdated": "2026-11-01"
+    },
+    {
+      "id": "realme-ui-60",
+      "name": "Realme GT 5 / 6 Pro (Realme UI 6.0 / 5.0 · Android 16 / 15)",
+      "manufacturer": "Realme",
+      "category": "Flagship Consumer",
+      "setupPackage": "com.realme.setupwizard",
+      "secondaryPackages": [
+        "com.coloros.oppoguardelf",
+        "com.realme.security",
+        "com.google.android.setupwizard"
+      ],
+      "launcherPackage": "com.oppo.launcher",
+      "provisionSettings": [
+        { "namespace": "global", "key": "device_provisioned", "value": "1" },
+        { "namespace": "secure", "key": "user_setup_complete", "value": "1" },
+        { "namespace": "secure", "key": "realme_oobe_complete", "value": "1" }
+      ],
+      "customNotes": "Realme UI 6.0 flagship series. Disables custom GT Mode initial setup overlay and routes directly to Oppo/Realme launcher.",
+      "targetRegions": ["Global", "India", "Europe"],
+      "androidVersions": ["Android 15", "Android 16"],
+      "versionTag": "v6.0.1",
+      "verifiedCompatibility": "VERIFIED_GOLD",
+      "packageFingerprint": "sha256:88fb332c94ef",
+      "downloadCount": 12940,
+      "lastUpdated": "2026-10-28"
+    },
+    {
+      "id": "asus-rog-phone-8",
+      "name": "ASUS ROG Phone 8 Pro / Zenfone 11 Ultra (ROG UI / ZenUI · Android 16 / 15)",
+      "manufacturer": "ASUS",
+      "category": "Gaming & Specialized",
+      "setupPackage": "com.asus.setupwizard",
+      "secondaryPackages": [
+        "com.asus.provision",
+        "com.asus.armourygrid",
+        "com.google.android.setupwizard"
+      ],
+      "launcherPackage": "com.asus.launcher",
+      "provisionSettings": [
+        { "namespace": "global", "key": "device_provisioned", "value": "1" },
+        { "namespace": "secure", "key": "user_setup_complete", "value": "1" },
+        { "namespace": "secure", "key": "asus_setup_finished", "value": "1" }
+      ],
+      "customNotes": "ASUS gaming flagship architecture with Armoury Crate matrix. Dismisses AirTrigger and matrix display initial wizard prompts.",
+      "targetRegions": ["Global", "North America", "Taiwan"],
+      "androidVersions": ["Android 15", "Android 16"],
+      "versionTag": "v16.1.4",
+      "verifiedCompatibility": "VERIFIED_GOLD",
+      "packageFingerprint": "sha256:77fa11c49b88",
+      "downloadCount": 9840,
+      "lastUpdated": "2026-11-04"
+    },
+    {
+      "id": "honeywell-ct47-mobility-edge",
+      "name": "Honeywell Dolphin CT40 / CT60 / CT47 (Mobility Edge OS · Android 16 / 15)",
+      "manufacturer": "Honeywell Enterprise",
+      "category": "Enterprise Rugged & POS",
+      "setupPackage": "com.honeywell.systemsolution.provisioning",
+      "secondaryPackages": [
+        "com.honeywell.tools.ezconfig",
+        "com.honeywell.decode",
+        "com.google.android.setupwizard"
+      ],
+      "launcherPackage": "com.honeywell.tools.homelauncher",
+      "provisionSettings": [
+        { "namespace": "global", "key": "device_provisioned", "value": "1" },
+        { "namespace": "secure", "key": "user_setup_complete", "value": "1" },
+        { "namespace": "secure", "key": "honeywell_ezconfig_applied", "value": "1" },
+        { "namespace": "global", "key": "mobility_edge_staged", "value": "1" }
+      ],
+      "customNotes": "Enterprise logistics barcode computer. Completes Honeywell EZConfig barcode setup and auto-calibrates 1D/2D FlexRange scan engines.",
+      "targetRegions": ["North America", "EMEA", "Global"],
+      "androidVersions": ["Android 14", "Android 15", "Android 16"],
+      "versionTag": "v15.3.0",
+      "verifiedCompatibility": "VERIFIED_GOLD",
+      "packageFingerprint": "sha256:a410b029f984",
+      "downloadCount": 24150,
+      "lastUpdated": "2026-11-10"
+    },
+    {
+      "id": "clover-station-pos",
+      "name": "Clover Flex / Station Solo / Mini (Clover Merchant OS · Android POS)",
+      "manufacturer": "Clover / Fiserv",
+      "category": "Enterprise Rugged & POS",
+      "setupPackage": "com.clover.setupwizard",
+      "secondaryPackages": [
+        "com.clover.engine",
+        "com.clover.merchant.provisioning",
+        "com.clover.secureboot"
+      ],
+      "launcherPackage": "com.clover.launcher",
+      "provisionSettings": [
+        { "namespace": "global", "key": "device_provisioned", "value": "1" },
+        { "namespace": "secure", "key": "user_setup_complete", "value": "1" },
+        { "namespace": "secure", "key": "clover_merchant_active", "value": "1" }
+      ],
+      "customNotes": "Secure payment terminal Android POS. Reconfigures customer-facing and merchant-facing displays without locking the tamper mesh.",
+      "targetRegions": ["North America", "United Kingdom", "Europe"],
+      "androidVersions": ["Android 12 Base", "Android 14"],
+      "versionTag": "v4.9.1",
+      "verifiedCompatibility": "VERIFIED_GOLD",
+      "packageFingerprint": "sha256:cc8294aef107",
+      "downloadCount": 8950,
+      "lastUpdated": "2026-10-15"
+    },
+    {
+      "id": "square-terminal-register",
+      "name": "Square Terminal / Square Register (Square Custom AOSP POS)",
+      "manufacturer": "Square / Block",
+      "category": "Enterprise Rugged & POS",
+      "setupPackage": "com.squareup.setupwizard",
+      "secondaryPackages": [
+        "com.squareup.pos.provisioning",
+        "com.squareup.cashier"
+      ],
+      "launcherPackage": "com.squareup.pos.launcher",
+      "provisionSettings": [
+        { "namespace": "global", "key": "device_provisioned", "value": "1" },
+        { "namespace": "secure", "key": "user_setup_complete", "value": "1" }
+      ],
+      "customNotes": "Dedicated retail point-of-sale hardware. Dismisses unboxed merchant onboarding wizard to allow low-level peripheral diagnostics.",
+      "targetRegions": ["Global", "North America", "Australia", "Japan"],
+      "androidVersions": ["Custom AOSP Android 13/14"],
+      "versionTag": "v3.2.0",
+      "verifiedCompatibility": "VERIFIED_GOLD",
+      "packageFingerprint": "sha256:e98124da01bc",
+      "downloadCount": 6730,
+      "lastUpdated": "2026-09-30"
+    },
+    {
+      "id": "datalogic-memor-skorpio",
+      "name": "Datalogic Memor 11 / Skorpio X5 (Enterprise Scan Engine · Android 15 / 16)",
+      "manufacturer": "Datalogic",
+      "category": "Enterprise Rugged & POS",
+      "setupPackage": "com.datalogic.device.setupwizard",
+      "secondaryPackages": [
+        "com.datalogic.dxu",
+        "com.datalogic.decode.service",
+        "com.google.android.setupwizard"
+      ],
+      "launcherPackage": "com.datalogic.launcher",
+      "provisionSettings": [
+        { "namespace": "global", "key": "device_provisioned", "value": "1" },
+        { "namespace": "secure", "key": "user_setup_complete", "value": "1" }
+      ],
+      "customNotes": "Warehouse scanner and forklift terminals with Green Spot technology. Unlocks direct access to Datalogic OEM Config (DXU).",
+      "targetRegions": ["Global", "Europe", "North America"],
+      "androidVersions": ["Android 14", "Android 15", "Android 16"],
+      "versionTag": "v5.4.1",
+      "verifiedCompatibility": "VERIFIED_GOLD",
+      "packageFingerprint": "sha256:f512c091ad78",
+      "downloadCount": 11200,
+      "lastUpdated": "2026-11-08"
+    },
+    {
+      "id": "sonim-xp10-firstnet",
+      "name": "Sonim XP10 / XP8 Ultra-Rugged (FirstNet / Mil-STD-810H · Android 15 / 16)",
+      "manufacturer": "Sonim Technologies",
+      "category": "Enterprise Rugged & POS",
+      "setupPackage": "com.sonimtech.setupwizard",
+      "secondaryPackages": [
+        "com.sonim.emergency.ptt",
+        "com.sonim.scout",
+        "com.google.android.setupwizard"
+      ],
+      "launcherPackage": "com.sonimtech.launcher",
+      "provisionSettings": [
+        { "namespace": "global", "key": "device_provisioned", "value": "1" },
+        { "namespace": "secure", "key": "user_setup_complete", "value": "1" },
+        { "namespace": "secure", "key": "sonim_scout_configured", "value": "1" }
+      ],
+      "customNotes": "Ultra-rugged public safety device for police/fire/EMS. Keeps physical PTT button active while dismissing carrier onboarding.",
+      "targetRegions": ["North America", "FirstNet USA", "Canada"],
+      "androidVersions": ["Android 14", "Android 15", "Android 16"],
+      "versionTag": "v10.2.2",
+      "verifiedCompatibility": "VERIFIED_GOLD",
+      "packageFingerprint": "sha256:19b48c0823ea",
+      "downloadCount": 14300,
+      "lastUpdated": "2026-10-25"
+    },
+    {
+      "id": "tecno-hios-14",
+      "name": "Tecno Camon 30 / Phantom V Fold (HiOS 14 / 15 · Android 16 / 15)",
+      "manufacturer": "Tecno / Transsion",
+      "category": "Flagship Consumer",
+      "setupPackage": "com.transsion.setupwizard",
+      "secondaryPackages": [
+        "com.transsion.hilauncher",
+        "com.transsion.smartpanel",
+        "com.google.android.setupwizard"
+      ],
+      "launcherPackage": "com.transsion.hilauncher",
+      "provisionSettings": [
+        { "namespace": "global", "key": "device_provisioned", "value": "1" },
+        { "namespace": "secure", "key": "user_setup_complete", "value": "1" },
+        { "namespace": "secure", "key": "transsion_oobe_complete", "value": "1" }
+      ],
+      "customNotes": "Transsion HiOS architecture. Prevents carrier pre-install lockouts and launches cleanly into HiLauncher.",
+      "targetRegions": ["Africa", "South Asia", "Latin America", "Middle East"],
+      "androidVersions": ["Android 15", "Android 16"],
+      "versionTag": "v14.5.0",
+      "verifiedCompatibility": "VERIFIED_GOLD",
+      "packageFingerprint": "sha256:b891ec2339d1",
+      "downloadCount": 31050,
+      "lastUpdated": "2026-11-09"
+    },
+    {
+      "id": "infinix-xos-14",
+      "name": "Infinix Zero 30 / GT 20 Pro (XOS 14 / 15 · Android 16 / 15)",
+      "manufacturer": "Infinix / Transsion",
+      "category": "Flagship Consumer",
+      "setupPackage": "com.infinix.setupwizard",
+      "secondaryPackages": [
+        "com.transsion.XOSLauncher",
+        "com.transsion.phonemaster",
+        "com.google.android.setupwizard"
+      ],
+      "launcherPackage": "com.transsion.XOSLauncher",
+      "provisionSettings": [
+        { "namespace": "global", "key": "device_provisioned", "value": "1" },
+        { "namespace": "secure", "key": "user_setup_complete", "value": "1" },
+        { "namespace": "secure", "key": "xos_setup_complete", "value": "1" }
+      ],
+      "customNotes": "Infinix XOS platform. Shuts down Transsion initial account sign-up and auto-provisions default system settings.",
+      "targetRegions": ["South Asia", "Southeast Asia", "Middle East"],
+      "androidVersions": ["Android 15", "Android 16"],
+      "versionTag": "v14.2.1",
+      "verifiedCompatibility": "VERIFIED_GOLD",
+      "packageFingerprint": "sha256:721fa0c59e33",
+      "downloadCount": 27800,
+      "lastUpdated": "2026-11-03"
+    },
+    {
+      "id": "lenovo-legion-zui",
+      "name": "Lenovo Legion Y700 / Tab Extreme (ZUI 16 · Android 16 / 15)",
+      "manufacturer": "Lenovo",
+      "category": "Gaming & Specialized",
+      "setupPackage": "com.zui.setupwizard",
+      "secondaryPackages": [
+        "com.zui.provision",
+        "com.zui.smartdesktop",
+        "com.google.android.setupwizard"
+      ],
+      "launcherPackage": "com.zui.launcher",
+      "provisionSettings": [
+        { "namespace": "global", "key": "device_provisioned", "value": "1" },
+        { "namespace": "secure", "key": "user_setup_complete", "value": "1" },
+        { "namespace": "secure", "key": "zui_provision_done", "value": "1" }
+      ],
+      "customNotes": "Lenovo ZUI tablet gaming platform. Unlocks high refresh rate (165Hz) and completes setup without Lenovo ID cloud sign-in.",
+      "targetRegions": ["China", "Global", "North America"],
+      "androidVersions": ["Android 15", "Android 16"],
+      "versionTag": "v16.0.4",
+      "verifiedCompatibility": "VERIFIED_GOLD",
+      "packageFingerprint": "sha256:94ac1099fe21",
+      "downloadCount": 16400,
+      "lastUpdated": "2026-10-18"
+    },
+    {
+      "id": "zte-redmagic-10pro",
+      "name": "ZTE Nubia / RedMagic 9S Pro / 10 Pro (RedMagic OS 9.5 · Snapdragon 8 Elite)",
+      "manufacturer": "ZTE / Nubia",
+      "category": "Gaming & Specialized",
+      "setupPackage": "com.zte.setupwizard",
+      "secondaryPackages": [
+        "com.zte.mifavor.launcher",
+        "com.zte.gamemode",
+        "com.google.android.setupwizard"
+      ],
+      "launcherPackage": "com.zte.mifavor.launcher",
+      "provisionSettings": [
+        { "namespace": "global", "key": "device_provisioned", "value": "1" },
+        { "namespace": "secure", "key": "user_setup_complete", "value": "1" }
+      ],
+      "customNotes": "Under-display camera gaming flagship. Dismisses ICE cooling fan setup and triggers direct home screen entry.",
+      "targetRegions": ["Global", "North America", "China"],
+      "androidVersions": ["Android 15", "Android 16"],
+      "versionTag": "v9.5.3",
+      "verifiedCompatibility": "VERIFIED_GOLD",
+      "packageFingerprint": "sha256:44dc8100ff91",
+      "downloadCount": 13900,
+      "lastUpdated": "2026-11-06"
+    },
+    {
+      "id": "tcl-nxtpaper-14",
+      "name": "TCL 50 XL / Nxtpaper 14 Pro (TCL UI 6.0 · Android 15 / 16)",
+      "manufacturer": "TCL",
+      "category": "Flagship Consumer",
+      "setupPackage": "com.tcl.setupwizard",
+      "secondaryPackages": [
+        "com.tcl.live",
+        "com.tcl.nxtpaper.service",
+        "com.google.android.setupwizard"
+      ],
+      "launcherPackage": "com.tcl.launcher",
+      "provisionSettings": [
+        { "namespace": "global", "key": "device_provisioned", "value": "1" },
+        { "namespace": "secure", "key": "user_setup_complete", "value": "1" },
+        { "namespace": "secure", "key": "tcl_nxtpaper_mode", "value": "1" }
+      ],
+      "customNotes": "Matte e-ink paper-like display device. Calibrates anti-glare DC dimming without requiring carrier setup.",
+      "targetRegions": ["North America", "Europe"],
+      "androidVersions": ["Android 15", "Android 16"],
+      "versionTag": "v6.1.0",
+      "verifiedCompatibility": "VERIFIED_GOLD",
+      "packageFingerprint": "sha256:58ad9120bc76",
+      "downloadCount": 8450,
+      "lastUpdated": "2026-10-12"
+    },
+    {
+      "id": "sharp-aquos-r9",
+      "name": "Sharp Aquos R8 / R9 Pro (Japan Docomo / SoftBank Custom ROM · IGZO OLED)",
+      "manufacturer": "Sharp",
+      "category": "Regional & Carrier",
+      "setupPackage": "com.sharp.android.setupwizard",
+      "secondaryPackages": [
+        "com.sharp.home",
+        "com.nttdocomo.android.felicareceiver",
+        "com.google.android.setupwizard"
+      ],
+      "launcherPackage": "com.sharp.home",
+      "provisionSettings": [
+        { "namespace": "global", "key": "device_provisioned", "value": "1" },
+        { "namespace": "secure", "key": "user_setup_complete", "value": "1" }
+      ],
+      "customNotes": "Japanese carrier domestic ROM with Osaifu-Keitai (FeliCa) secure element. Unlocks without Docomo d-Account login.",
+      "targetRegions": ["Japan", "East Asia"],
+      "androidVersions": ["Android 14", "Android 15"],
+      "versionTag": "v8.2.1",
+      "verifiedCompatibility": "VERIFIED_GOLD",
+      "packageFingerprint": "sha256:61bb1045ca29",
+      "downloadCount": 9100,
+      "lastUpdated": "2026-10-04"
+    },
+    {
+      "id": "kyocera-duraforce-pro3",
+      "name": "Kyocera DuraForce Pro 3 (Verizon 5G Enterprise Rugged · Android 15 / 16)",
+      "manufacturer": "Kyocera",
+      "category": "Enterprise Rugged & POS",
+      "setupPackage": "com.kyocera.setupwizard",
+      "secondaryPackages": [
+        "com.kyocera.ptt",
+        "com.vzw.qualityassets",
+        "com.google.android.setupwizard"
+      ],
+      "launcherPackage": "com.kyocera.launcher",
+      "provisionSettings": [
+        { "namespace": "global", "key": "device_provisioned", "value": "1" },
+        { "namespace": "secure", "key": "user_setup_complete", "value": "1" }
+      ],
+      "customNotes": "Verizon enterprise ultra-rugged phone. Preserves enterprise eSIM profile while disabling carrier bloat onboarding.",
+      "targetRegions": ["North America", "Verizon USA"],
+      "androidVersions": ["Android 14", "Android 15", "Android 16"],
+      "versionTag": "v3.1.5",
+      "verifiedCompatibility": "VERIFIED_GOLD",
+      "packageFingerprint": "sha256:77cb12093411",
+      "downloadCount": 11800,
+      "lastUpdated": "2026-10-22"
+    },
+    {
+      "id": "amazon-fire-os-9",
+      "name": "Amazon Fire HD 10 / Max 11 (Fire OS 8 / 9 · Custom Android Fork)",
+      "manufacturer": "Amazon",
+      "category": "Regional & Carrier",
+      "setupPackage": "com.amazon.device.setupwizard",
+      "secondaryPackages": [
+        "com.amazon.parentalcontrols",
+        "com.amazon.device.sale",
+        "com.amazon.kindle.otaupdater"
+      ],
+      "launcherPackage": "com.amazon.firelauncher",
+      "provisionSettings": [
+        { "namespace": "global", "key": "device_provisioned", "value": "1" },
+        { "namespace": "secure", "key": "user_setup_complete", "value": "1" },
+        { "namespace": "secure", "key": "amazon_account_registered", "value": "1" }
+      ],
+      "customNotes": "Amazon Fire OS tablet fleet. Eliminates mandatory Amazon Prime credential prompt and enables side-loading immediately.",
+      "targetRegions": ["Global", "North America", "Europe"],
+      "androidVersions": ["Fire OS 8 (Android 11)", "Fire OS 9 (Android 14)"],
+      "versionTag": "v9.0.2",
+      "verifiedCompatibility": "VERIFIED_GOLD",
+      "packageFingerprint": "sha256:39fa12e987c2",
+      "downloadCount": 38200,
+      "lastUpdated": "2026-11-05"
+    },
+    {
+      "id": "elotouch-pos-iseries",
+      "name": "Elo Touch I-Series 4 / PayPoint POS (EloView Android 14 / 15)",
+      "manufacturer": "Elo Touch Solutions",
+      "category": "Enterprise Rugged & POS",
+      "setupPackage": "com.elotouch.eloview.setup",
+      "secondaryPackages": [
+        "com.elotouch.kiosk",
+        "com.elotouch.peripheral",
+        "com.google.android.setupwizard"
+      ],
+      "launcherPackage": "com.elotouch.eloview.launcher",
+      "provisionSettings": [
+        { "namespace": "global", "key": "device_provisioned", "value": "1" },
+        { "namespace": "secure", "key": "user_setup_complete", "value": "1" },
+        { "namespace": "secure", "key": "eloview_kiosk_ready", "value": "1" }
+      ],
+      "customNotes": "Commercial interactive touchscreens and hospitality kiosks. Direct unlock to hardware peripheral test panel.",
+      "targetRegions": ["Global", "North America", "EMEA"],
+      "androidVersions": ["Android 12", "Android 14"],
+      "versionTag": "v4.1.2",
+      "verifiedCompatibility": "VERIFIED_GOLD",
+      "packageFingerprint": "sha256:09cb8172df10",
+      "downloadCount": 7400,
+      "lastUpdated": "2026-09-19"
+    },
+    {
+      "id": "unitech-ea630-rugged",
+      "name": "Unitech EA630 Plus / PA760 (Enterprise Barcode Computer · Android 15 / 16)",
+      "manufacturer": "Unitech",
+      "category": "Enterprise Rugged & POS",
+      "setupPackage": "com.unitech.setupwizard",
+      "secondaryPackages": [
+        "com.unitech.scan2stage",
+        "com.unitech.uss",
+        "com.google.android.setupwizard"
+      ],
+      "launcherPackage": "com.unitech.launcher",
+      "provisionSettings": [
+        { "namespace": "global", "key": "device_provisioned", "value": "1" },
+        { "namespace": "secure", "key": "user_setup_complete", "value": "1" }
+      ],
+      "customNotes": "Lightweight rugged scanner with Scan2Stage. Grants immediate access to USS scanner configuration daemon.",
+      "targetRegions": ["Global", "Asia-Pacific", "Europe"],
+      "androidVersions": ["Android 14", "Android 15", "Android 16"],
+      "versionTag": "v6.2.0",
+      "verifiedCompatibility": "VERIFIED_GOLD",
+      "packageFingerprint": "sha256:52fb0114ae88",
+      "downloadCount": 6890,
+      "lastUpdated": "2026-10-14"
+    },
+    {
+      "id": "android-automotive-aaos",
+      "name": "Android Automotive OS (AAOS 15 / 16 · Polestar, Volvo, GM Ultifi, Rivian)",
+      "manufacturer": "Google / Car OEM Consortium",
+      "category": "Automotive & Kiosk",
+      "setupPackage": "com.android.car.setupwizard",
+      "secondaryPackages": [
+        "com.android.car.carlauncher",
+        "com.android.car.settings",
+        "com.google.android.automotive.setupwizard"
+      ],
+      "launcherPackage": "com.android.car.carlauncher",
+      "provisionSettings": [
+        { "namespace": "global", "key": "device_provisioned", "value": "1" },
+        { "namespace": "secure", "key": "user_setup_complete", "value": "1" },
+        { "namespace": "global", "key": "car_setup_wizard_complete", "value": "1" },
+        { "namespace": "secure", "key": "driving_mode_unrestricted", "value": "1" }
+      ],
+      "customNotes": "In-vehicle cockpit head-unit staging. Eliminates driver profile sign-in block on CAN-bus bench diagnostic rigs.",
+      "targetRegions": ["Global", "North America", "Europe"],
+      "androidVersions": ["AAOS 14", "AAOS 15", "AAOS 16"],
+      "versionTag": "v16.0.0",
+      "verifiedCompatibility": "VERIFIED_GOLD",
+      "packageFingerprint": "sha256:ff0189a8120b",
+      "downloadCount": 15400,
+      "lastUpdated": "2026-11-11"
+    },
+    {
+      "id": "blackview-bl9000-thermal",
+      "name": "Blackview BL9000 / BV8900 (FLIR Thermal Camera Rugged · DokeOS 4.0)",
+      "manufacturer": "Blackview",
+      "category": "Enterprise Rugged & POS",
+      "setupPackage": "com.blackview.setupwizard",
+      "secondaryPackages": [
+        "com.flir.camera.thermal",
+        "com.google.android.setupwizard"
+      ],
+      "launcherPackage": "com.doke.launcher",
+      "provisionSettings": [
+        { "namespace": "global", "key": "device_provisioned", "value": "1" },
+        { "namespace": "secure", "key": "user_setup_complete", "value": "1" }
+      ],
+      "customNotes": "Integrated Lepton 3.5 thermal sensor phone. Calibrates sensor without requiring Blackview account registration.",
+      "targetRegions": ["Global", "Europe", "Latin America"],
+      "androidVersions": ["Android 14", "Android 15"],
+      "versionTag": "v4.0.1",
+      "verifiedCompatibility": "VERIFIED_GOLD",
+      "packageFingerprint": "sha256:11ec9082da17",
+      "downloadCount": 8100,
+      "lastUpdated": "2026-09-22"
+    },
+    {
+      "id": "fairphone-5-sustainable",
+      "name": "Fairphone 5 (Fairphone OS · Modular Repairable AOSP · Android 16 / 15)",
+      "manufacturer": "Fairphone",
+      "category": "Flagship Consumer",
+      "setupPackage": "com.fairphone.setupwizard",
+      "secondaryPackages": [
+        "com.google.android.setupwizard",
+        "com.fairphone.myfairphone"
+      ],
+      "launcherPackage": "com.google.android.apps.nexuslauncher",
+      "provisionSettings": [
+        { "namespace": "global", "key": "device_provisioned", "value": "1" },
+        { "namespace": "secure", "key": "user_setup_complete", "value": "1" }
+      ],
+      "customNotes": "10-year software commitment repairable modular hardware. Pristine near-stock AOSP layout with clean boot completion.",
+      "targetRegions": ["Europe", "UK"],
+      "androidVersions": ["Android 15", "Android 16"],
+      "versionTag": "v5.2.0",
+      "verifiedCompatibility": "VERIFIED_GOLD",
+      "packageFingerprint": "sha256:7729ac88019a",
+      "downloadCount": 10500,
+      "lastUpdated": "2026-10-30"
+    }
+  ]
+}

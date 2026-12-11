@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
+    
+    <!-- AI Studio HMR WebSocket Polyfill (Suppresses iframe WebSocket connection errors where HMR is disabled) -->
+    <script>
+      (function() {
+        var NativeWebSocket = window.WebSocket;
+        if (!NativeWebSocket) return;
+
+        window.WebSocket = function FakeWebSocket(url, protocols) {
+          var isViteHmr = (
+            protocols === 'vite-hmr' || 
+            (Array.isArray(protocols) && protocols.includes('vite-hmr')) || 
+            (typeof url === 'string' && (url.includes('token=') || url.includes('vite')))
+          );
+          
+          if (isViteHmr) {
+            var listeners = {};
+            var fakeWs = {
+              readyState: 0,
+              url: url,
+              protocol: 'vite-hmr',
+              CONNECTING: 0,
+              OPEN: 1,
+              CLOSING: 2,
+              CLOSED: 3,
+              addEventListener: function(event, callback) {
+                listeners[event] = listeners[event] || [];
+                listeners[event].push(callback);
+              },
+              removeEventListener: function(event, callback) {
+                if (!listeners[event]) return;
+                listeners[event] = listeners[event].filter(function(cb) { return cb !== callback; });
+              },
+              dispatchEvent: function(event) {
+                var eventType = event.type || event;
+                var cbs = listeners[eventType] || [];
+                cbs.forEach(function(cb) {
+                  try { cb(event); } catch(e) {}
+                });
+                return true;
+              },
+              send: function() {},
+              close: function() {
+                fakeWs.readyState = 3;
+                var closeEvt = { type: 'close', wasClean: true, code: 1000, reason: '' };
+                if (typeof fakeWs.onclose === 'function') fakeWs.onclose(closeEvt);
+                fakeWs.dispatchEvent(closeEvt);
+              }
+            };
+
+            setTimeout(function() {
+              fakeWs.readyState = 1;
+              var openEvt = { type: 'open' };
+              if (typeof fakeWs.onopen === 'function') fakeWs.onopen(openEvt);
+              fakeWs.dispatchEvent(openEvt);
+            }, 10);
+
+            return fakeWs;
+          }
+
+          return new NativeWebSocket(url, protocols);
+        };
+
+        window.WebSocket.prototype = NativeWebSocket.prototype;
+        window.WebSocket.CONNECTING = NativeWebSocket.CONNECTING;
+        window.WebSocket.OPEN = NativeWebSocket.OPEN;
+        window.WebSocket.CLOSING = NativeWebSocket.CLOSING;
+        window.WebSocket.CLOSED = NativeWebSocket.CLOSED;
+
+        // Suppress any uncaught rejection or error mentioning WebSocket closed without opened
+        window.addEventListener('unhandledrejection', function(event) {
+          var reason = event.reason;
+          var msg = (reason && (reason.stack || reason.message || reason.toString())) || '';
+          if (msg.includes('WebSocket closed without opened') || msg.includes('[vite]')) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          }
+        }, true);
+
+        window.addEventListener('error', function(event) {
+          var msg = (event.message || '') + ' ' + ((event.error && event.error.message) || '');
+          if (msg.includes('WebSocket closed without opened') || msg.includes('[vite]')) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            return true;
+          }
+        }, true);
+      })();
+    </script>
+    <title>PowerStage Pro · #1 IT & Mobile Hardware Toolkit for Developers & IT Admins</title>
+    <meta name="description" content="The definitive #1 Android IT toolkit for Developers, SysAdmins, and Field Technicians. Instant 38ms OOBE setup exit, 16-port batch staging, MTK BROM SLA/DAA bootrom hub, Samsung Odin LOKE flasher, 60fps screen mirror, and DFIR forensics." />
+    
+    <!-- PWA & Mobile WebAPK Meta Tags -->
+    <meta name="theme-color" content="#f8fafc" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+    <meta name="apple-mobile-web-app-title" content="PowerStage" />
+    <meta name="application-name" content="PowerStage Pro" />
+
+    <!-- OpenGraph & Twitter Cards -->
+    <meta property="og:title" content="PowerStage Pro · #1 IT & Mobile Hardware Toolkit for Developers & IT Admins" />
+    <meta property="og:description" content="The definitive #1 Android IT toolkit for Developers, SysAdmins, and Field Technicians. Instant 38ms OOBE setup exit, 16-port batch staging, MTK BROM SLA/DAA bootrom hub, Samsung Odin LOKE flasher, 60fps screen mirror, and DFIR forensics." />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Icons & Favicons -->
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="alternate icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Outfit:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+      (function() {
+        try {
+          var mode = localStorage.getItem('powerstage_theme_mode_v1');
+          var isDark = mode === 'dark' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.style.colorScheme = 'dark';
+            var meta = document.querySelector('meta[name="theme-color"]');
+            if (meta) meta.setAttribute('content', '#090e1a');
+          }
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="min-h-screen antialiased transition-colors duration-200">
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

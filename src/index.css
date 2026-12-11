@@ -1,0 +1,218 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-display: "Outfit", "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+:root {
+  --ps-canvas: #f8fafc;
+  --ps-surface: #ffffff;
+  --ps-surface-subtle: #f8fafc;
+  --ps-surface-muted: #f1f5f9;
+  --ps-border: #e2e8f0;
+  --ps-border-strong: #cbd5e1;
+  --ps-ink: #0f172a;
+  --ps-ink-muted: #475569;
+  --ps-accent: #2563eb;
+}
+
+.dark {
+  --ps-canvas: #090e1a;
+  --ps-surface: #0f172a;
+  --ps-surface-subtle: #0b1120;
+  --ps-surface-muted: #1e293b;
+  --ps-border: #1e293b;
+  --ps-border-strong: #334155;
+  --ps-ink: #f1f5f9;
+  --ps-ink-muted: #94a3b8;
+  --ps-accent: #3b82f6;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    text-rendering: optimizeLegibility;
+    overflow-x: auto;
+    overflow-y: auto;
+  }
+
+  body {
+    background-color: var(--ps-canvas);
+    color: var(--ps-ink);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+    overflow-x: auto;
+    overflow-y: auto;
+  }
+
+  h1, h2 {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  code, pre, kbd, samp {
+    font-family: var(--font-mono);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--ps-accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Engineered precision horizontal & vertical scrollbars (Light & Dark) */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #94a3b8 #e2e8f0;
+}
+
+.dark * {
+  scrollbar-color: #475569 #0b1120;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+}
+
+.dark ::-webkit-scrollbar-track {
+  background: #0b1120;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #94a3b8;
+  border-radius: 5px;
+  border: 2px solid #f1f5f9;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #64748b;
+}
+
+.dark ::-webkit-scrollbar-thumb {
+  background: #334155;
+  border-radius: 5px;
+  border: 2px solid #0b1120;
+}
+
+.dark ::-webkit-scrollbar-thumb:hover {
+  background: #475569;
+}
+
+::-webkit-scrollbar-corner {
+  background: #f1f5f9;
+}
+
+.dark ::-webkit-scrollbar-corner {
+  background: #0b1120;
+}
+
+/* Main workspace viewport zoom scaling (50% - 150%) */
+.ps-zoom-viewport {
+  zoom: var(--ps-ui-zoom, 1);
+}
+
+/* Keyframes */
+@keyframes pulse-border {
+  0%, 100% {
+    border-color: rgba(59, 130, 246, 0.4);
+    box-shadow: 0 0 12px rgba(59, 130, 246, 0.08);
+  }
+  50% {
+    border-color: rgba(59, 130, 246, 0.8);
+    box-shadow: 0 0 20px rgba(59, 130, 246, 0.18);
+  }
+}
+
+.animate-pulse-border {
+  animation: pulse-border 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+@keyframes scanline {
+  0% { transform: translateY(-100%); }
+  100% { transform: translateY(1000%); }
+}
+
+.animate-scanline {
+  animation: scanline 4s linear infinite;
+}
+
+/* Adaptive workspace surface */
+.bg-light-workspace {
+  background-color: var(--ps-canvas);
+}
+
+/* Device Provisioned completion checkmark animations */
+@keyframes provision-circle-fill {
+  0% {
+    transform: scale(0.75);
+    opacity: 0.25;
+  }
+  55% {
+    transform: scale(1.1);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes provision-check-draw {
+  0% {
+    stroke-dashoffset: 24;
+  }
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes provision-ring-pulse {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.65;
+  }
+  100% {
+    transform: scale(1.9);
+    opacity: 0;
+  }
+}
+
+.animate-provision-circle {
+  transform-origin: center;
+  animation: provision-circle-fill 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.animate-provision-check {
+  stroke-dasharray: 24;
+  stroke-dashoffset: 24;
+  animation: provision-check-draw 380ms cubic-bezier(0.22, 1, 0.36, 1) 140ms forwards;
+}
+
+.animate-provision-ring {
+  transform-origin: center;
+  animation: provision-ring-pulse 780ms cubic-bezier(0.16, 1, 0.3, 1) 120ms 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-provision-circle,
+  .animate-provision-check,
+  .animate-provision-ring {
+    animation: none;
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  .animate-provision-ring {
+    opacity: 0;
+  }
+}
+

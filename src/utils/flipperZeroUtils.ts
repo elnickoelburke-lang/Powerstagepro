@@ -1,0 +1,218 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ */
+
+export interface FlipperDeviceInfo {
+  hardwareName: string;
+  hardwareModel: string;
+  firmwareOrigin: string;
+  firmwareVersion: string;
+  firmwareTarget: string;
+  radioStackVersion: string;
+  rawLines: string[];
+}
+
+export interface SubGhzInspectionResult {
+  valid: boolean;
+  filetype: string;
+  version: string;
+  frequencyHz: number;
+  frequencyMhz: string;
+  preset: string;
+  protocol: string;
+  regulatoryBand: string;
+  txAllowedRegionNote: string;
+  warnings: string[];
+}
+
+export interface DuckyValidationResult {
+  safeForLabQa: boolean;
+  lineCount: number;
+  blockedFindings: Array<{ line: number; rule: string; snippet: string }>;
+  summary: string;
+}
+
+export function parseFlipperDeviceInfo(output: string): FlipperDeviceInfo {
+  const map = new Map<string, string>();
+  const rawLines = output
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+
+  for (const line of rawLines) {
+    const idx = line.indexOf(':');
+    if (idx > 0) {
+      const k = line.slice(0, idx).trim().toLowerCase();
+      const v = line.slice(idx + 1).trim();
+      if (k) map.set(k, v);
+    }
+  }
+
+  return {
+    hardwareName: map.get('hardware_name') || 'Unknown',
+    hardwareModel: map.get('hardware_model') || 'Flipper Zero',
+    firmwareOrigin: map.get('firmware_origin_fork') || map.get('firmware_origin') || 'Unknown',
+    firmwareVersion: map.get('firmware_version') || 'Unknown',
+    firmwareTarget: map.get('firmware_target') || 'f7',
+    radioStackVersion: map.get('radio_stack_major')
+      ? `${map.get('radio_stack_major')}.${map.get('radio_stack_minor') || '0'}.${map.get('radio_stack_sub') || '0'}`
+      : 'Unknown',
+    rawLines,
+  };
+}
+
+export function inspectFlipperSubFile(content: string): SubGhzInspectionResult {
+  const lines = content
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith('#'));
+
+  const kv = new Map<string, string>();
+  for (const line of lines) {
+    const idx = line.indexOf(':');
+    if (idx > 0) {
+      kv.set(line.slice(0, idx).trim(), line.slice(idx + 1).trim());
+    }
+  }
+
+  const filetype = kv.get('Filetype') || '';
+  const version = kv.get('Version') || '';
+  const freqRaw = Number(kv.get('Frequency') || '0');
+  const preset = kv.get('Preset') || 'Unknown';
+  const protocol = kv.get('Protocol') || 'RAW / Unspecified';
+  const warnings: string[] = [];
+
+  if (!filetype.toLowerCase().includes('flipper subghz')) {
+    warnings.push('Missing standard "Filetype: Flipper SubGhz Key File" or "Flipper SubGhz RAW File" header.');
+  }
+  if (!Number.isFinite(freqRaw) || freqRaw <= 0) {
+    warnings.push('Missing or invalid numeric Frequency (Hz) field.');
+  }
+
+  const mhz = Number.isFinite(freqRaw) && freqRaw > 0 ? freqRaw / 1_000_000 : 0;
+  let regulatoryBand = 'Out of Standard ISM Bounds';
+  let txAllowedRegionNote = 'TX restricted or requires specific radio-frequency license.';
+
+  if (mhz >= 314.0 && mhz <= 316.0) {
+    regulatoryBand = '315 MHz ISM (FCC Part 15 / Region 2)';
+    txAllowedRegionNote = 'Permitted for authorized short-range telemetry in US/CA; restricted in EU/AU.';
+  } else if (mhz >= 433.05 && mhz <= 434.79) {
+    regulatoryBand = '433.92 MHz ISM (ITU Regions 1/2/3)';
+    txAllowedRegionNote = 'Standard low-duty-cycle ISM band across EU, AU, and US Part 15.231.';
+  } else if (mhz >= 868.0 && mhz <= 868.6) {
+    regulatoryBand = '868 MHz SRD (ETSI Region 1)';
+    txAllowedRegionNote = 'European Short Range Device band; restricted for TX in FCC Region 2.';
+  } else if (mhz >= 902.0 && mhz <= 928.0) {
+    regulatoryBand = '915 MHz ISM (FCC / AU-NZ)';
+    txAllowedRegionNote = 'Authorized ISM band in North America and Australia; prohibited for TX in EU.';
+  } else if (mhz > 0) {
+    warnings.push(`Frequency ${mhz.toFixed(3)} MHz falls outside common unlicensed ISM presets (315/433/868/915 MHz).`);
+  }
+
+  if (/keeloq|rolling|secplus|cAME|nice/i.test(protocol)) {
+    warnings.push('Rolling-code / access-control protocol detected: inspect read-only only; replay against third-party locks/vehicles is prohibited.');
+  }
+
+  return {
+    valid: filetype.toLowerCase().includes('flipper subghz') && mhz > 0,
+    filetype: filetype || 'Invalid',
+    version: version || '—',
+    frequencyHz: Number.isFinite(freqRaw) ? freqRaw : 0,
+    frequencyMhz: mhz > 0 ? `${mhz.toFixed(3)} MHz` : '—',
+    preset,
+    protocol,
+    regulatoryBand,
+    txAllowedRegionNote,
+    warnings,
+  };
+}
+
+export function buildFlipperIrTestFile(params: {
+  buttonName: string;
+  protocol: 'NEC' | 'NECext' | 'Samsung32' | 'SIRC';
+  addressHex: string;
+  commandHex: string;
+}): string {
+  const safeName = (params.buttonName.trim() || 'Power_Test').replace(/[^A-Za-z0-9_]/g, '_');
+  const addr = (params.addressHex.trim() || '04 00 00 00').toUpperCase();
+  const cmd = (params.commandHex.trim() || '08 00 00 00').toUpperCase();
+  return [
+    'Filetype: IR signals file',
+    'Version: 1',
+    '# Generated by PowerStage Pro Lab QA Builder',
+    `name: ${safeName}`,
+    'type: parsed',
+    `protocol: ${params.protocol}`,
+    `address: ${addr}`,
+    `command: ${cmd}`,
+    '',
+  ].join('\n');
+}
+
+export function buildFlipperNfcUriFile(params: {
+  label: string;
+  url: string;
+}): string {
+  const safeUrl = params.url.trim() || 'https://example.org/device-intake';
+  const safeLabel = (params.label.trim() || 'Staging_Tag').replace(/[^A-Za-z0-9_\- ]/g, '');
+  return [
+    'Filetype: Flipper NFC device',
+    'Version: 4',
+    '# Authorized NDEF URL Staging Sticker',
+    `# Label: ${safeLabel}`,
+    'Device type: NTAG215',
+    'UID: 04 A1 B2 C3 D4 E5 F6',
+    'ATQA: 00 44',
+    'SAK: 00',
+    `# NDEF URI Payload: ${safeUrl}`,
+    '',
+  ].join('\n');
+}
+
+export function validateDuckyScriptForLabQa(script: string): DuckyValidationResult {
+  const lines = script.split(/\r?\n/);
+  const blockedRules: Array<{ pattern: RegExp; rule: string }> = [
+    {
+      pattern: /\b(Invoke-WebRequest|iwr|curl|wget|certutil|bitsadmin)\b.*(http|https)/i,
+      rule: 'Remote payload download command blocked in Lab QA Validator',
+    },
+    {
+      pattern: /\b(-EncodedCommand|-enc|FromBase64String|powershell\s+-w\s+hidden)\b/i,
+      rule: 'Obfuscated or hidden PowerShell execution blocked',
+    },
+    {
+      pattern: /\b(mimikatz|lsass|sam\.save|shadowcopy|net\s+user\s+.*\/add)\b/i,
+      rule: 'Credential harvesting or unauthorized account creation pattern blocked',
+    },
+    {
+      pattern: /\b(nc\s+-e|bash\s+-i|\/dev\/tcp\/|socat\s+exec)\b/i,
+      rule: 'Reverse shell / unauthorized C2 transport pattern blocked',
+    },
+  ];
+
+  const blockedFindings: Array<{ line: number; rule: string; snippet: string }> = [];
+  lines.forEach((rawLine, idx) => {
+    const trimmed = rawLine.trim();
+    if (!trimmed || trimmed.startsWith('REM ')) return;
+    for (const r of blockedRules) {
+      if (r.pattern.test(trimmed)) {
+        blockedFindings.push({
+          line: idx + 1,
+          rule: r.rule,
+          snippet: trimmed.slice(0, 96),
+        });
+      }
+    }
+  });
+
+  const safeForLabQa = blockedFindings.length === 0;
+  return {
+    safeForLabQa,
+    lineCount: lines.filter((l) => l.trim().length > 0).length,
+    blockedFindings,
+    summary: safeForLabQa
+      ? 'Script contains only benign keystroke/QA automation directives.'
+      : `Blocked ${blockedFindings.length} unsafe directive(s) incompatible with authorized Lab QA policy.`,
+  };
+}

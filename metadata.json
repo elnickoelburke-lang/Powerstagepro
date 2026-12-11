@@ -1,0 +1,16 @@
+{
+  "name": "PowerStage Pro - Enterprise Device Staging & Unified Console",
+  "description": "Enterprise IT & mobile hardware staging workstation for instant OOBE completion, 16-port batch provisioning, 30-point QC, Windows/Android/iOS console orchestration, and NIST 800-88 compliance.",
+  "requestFramePermissions": [
+    "usb",
+    "serial",
+    "hid",
+    "bluetooth",
+    "camera",
+    "microphone",
+    "clipboard-read",
+    "clipboard-write",
+    "screen-wake-lock"
+  ],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

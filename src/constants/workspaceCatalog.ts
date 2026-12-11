@@ -1,0 +1,952 @@
+/**
+ * @license
+ * SPDX-License-Identifier: Apache-2.0
+ *
+ * Canonical 5-Group & Sub-Menu Navigation Catalog for PowerStage Pro.
+ * Ensures every single TabKey resolves cleanly without blank screens.
+ */
+
+import type { TabKey } from '../components/TopNav';
+
+export type WorkspaceGroupId = 'connect' | 'stage' | 'hardware' | 'fleet' | 'compliance';
+
+export interface WorkspaceToolItem {
+  id: TabKey;
+  label: string;
+  shortTag: string;
+  description: string;
+  plainSummary: string;
+  howToUse: string;
+  subGroupTitle: string;
+  groupId: WorkspaceGroupId;
+  keywords: string[];
+}
+
+export interface WorkspaceSubGroup {
+  id: string;
+  title: string;
+  description: string;
+  tools: WorkspaceToolItem[];
+}
+
+export interface WorkspaceGroupDefinition {
+  id: WorkspaceGroupId;
+  indexLabel: string;
+  title: string;
+  shortTitle: string;
+  summary: string;
+  defaultTab: TabKey;
+  subGroups: WorkspaceSubGroup[];
+}
+
+const RAW_GROUPS: WorkspaceGroupDefinition[] = [
+  {
+    id: 'connect',
+    indexLabel: '01',
+    title: 'Connect & Console',
+    shortTitle: 'Connect',
+    summary: 'Everything about hooking up your phone (USB cable, PC helper, Wi-Fi, sound/camera pair) plus direct developer APIs.',
+    defaultTab: 'command-console',
+    subGroups: [
+      {
+        id: 'bridges_consoles',
+        title: 'Live Bridges & Consoles',
+        description: 'Pair phones or PCs over USB, Termux, Wi-Fi, Hotspot, or Sound + Camera lock-step.',
+        tools: [
+          {
+            id: 'master-menu',
+            label: 'Master Menu & Gemini Foreman',
+            shortTag: 'Main Home Base · Everything in 1 Place',
+            description: 'Step-by-step Delivery -> Target Device -> Every App Function on one screen, overseen by the background Gemini 4 Hydrogen Foreman.',
+            plainSummary: 'Home base! Connects every single button, popup tool, and dashboard onto one screen with an AI watchdog keeping tabs.',
+            howToUse: 'Start here: Connect in Step 1 -> Pick phone in Step 2 -> Hit the green Unify button or pick any tool in Step 3.',
+            subGroupTitle: 'Live Bridges & Consoles',
+            groupId: 'connect',
+            keywords: ['master', 'menu', 'all actions', 'foreman', 'gemini', 'brain', 'delivery', 'target', 'test', 'verification', 'diagnostics'],
+          },
+          {
+            id: 'it-breakthrough',
+            label: 'IT Breakthrough Core',
+            shortTag: 'HAL · Watchdog · Drift · ECDSA · Triage',
+            description: 'Zero-install browser-to-silicon HAL, reboot-resilient liaison watchdog, deterministic UMCF state convergence, ECDSA P-256 attestation ledger, and closed-loop remediation.',
+            plainSummary: 'Next-gen IT engineering lab: inspects USB silicon directly, catches reboot handoffs, stops setting drift, signs compliance proofs, and heals crashes in 1 click.',
+            howToUse: 'Open -> Pick panel 01–05 -> Scan live hardware, check state drift, sign an ECDSA dossier, or run closed-loop diagnostics.',
+            subGroupTitle: 'Live Bridges & Consoles',
+            groupId: 'connect',
+            keywords: ['hal', 'silicon', 'watchdog', 'reboot', 'convergence', 'drift', 'ecdsa', 'attestation', 'closed-loop', 'triage', 'breakthrough'],
+          },
+          {
+            id: 'command-console',
+            label: 'Unified Console Bridge',
+            shortTag: '10 Connection Pipes · Custom Scripts',
+            description: 'Main console bridge, Custom Script Studio, Tap-to-Record, Acoustic + Camera Pairing, and Phoenix Swarm.',
+            plainSummary: 'The main command center for your cables/Wi-Fi bridges — plus lets you record screen taps into reusable scripts.',
+            howToUse: 'Open -> Pick your connection track at the top -> Type shell commands or open Tap-to-Record.',
+            subGroupTitle: 'Live Bridges & Consoles',
+            groupId: 'connect',
+            keywords: ['bridge', 'console', 'termux', 'acoustic', 'swarm', 'script', 'record', 'pairing'],
+          },
+          {
+            id: 'switchboard',
+            label: 'Switchboard & Field Lab',
+            shortTag: 'Remote Room · QR Stream · Sound Pair',
+            description: 'Live Room WebSocket relay, Optical animated QR stream, BLE/HID, and LAN Wake-on-LAN radar.',
+            plainSummary: 'No-cable field toolkit: pilot phones remotely via a Room Code, blink QR data streams, or wake sleeping PCs on LAN.',
+            howToUse: 'Open -> Enter a shared Room Code to link remote devices or launch the Optical QR / Sound pairing tab.',
+            subGroupTitle: 'Live Bridges & Consoles',
+            groupId: 'connect',
+            keywords: ['switchboard', 'room', 'websocket', 'qr', 'optical', 'wol', 'ble'],
+          },
+          {
+            id: 'unified-adb',
+            label: 'ADB & Shell Hub',
+            shortTag: 'Browser USB Terminal + File Explorer',
+            description: 'Unified browser WebUSB ADB, local loopback ADB shell, wireless pairing, and file browser.',
+            plainSummary: 'Classic ADB terminal + phone file browser right inside Chrome — check folders, push/pull files, or type raw shell commands.',
+            howToUse: 'Plug in phone with USB Debugging on -> Click Connect -> Use the Shell tab for commands or Files tab to browse storage.',
+            subGroupTitle: 'Live Bridges & Consoles',
+            groupId: 'connect',
+            keywords: ['adb', 'shell', 'webusb', 'terminal', 'usb'],
+          },
+          {
+            id: 'file-transfer',
+            label: 'File Transfer & Storage',
+            shortTag: 'Push / Pull · WebUSB + Host Bridge',
+            description: 'Drag-and-drop multi-file transfer, direct WebUSB ADB binary SYNC push/pull, Host Bridge two-way file mover, and Wi-Fi HTTP share links.',
+            plainSummary: 'Move APKs, zips, backups, and media between your browser/computer and Android phone with drag-and-drop and live SHA-256 progress.',
+            howToUse: 'Drop files to send straight to /sdcard/Download, or browse phone folders and click Download.',
+            subGroupTitle: 'Live Bridges & Consoles',
+            groupId: 'connect',
+            keywords: ['file', 'transfer', 'push', 'pull', 'adb sync', 'upload', 'download', 'sdcard', 'storage'],
+          },
+          {
+            id: 'bootservice',
+            label: 'Background Agent & Companion',
+            shortTag: 'On-Phone Helper Service (BOOT_COMPLETED)',
+            description: 'Generate and install the on-device PowerStage Android background staging service.',
+            plainSummary: 'Builds the tiny helper service that lives on the phone and auto-runs the second the phone finishes turning on.',
+            howToUse: 'Open -> Copy/export the Android receiver/service setup -> Push onto your staging phone via ADB.',
+            subGroupTitle: 'Live Bridges & Consoles',
+            groupId: 'connect',
+            keywords: ['agent', 'background', 'service', 'companion', 'apk', 'boot_completed'],
+          },
+        ],
+      },
+      {
+        id: 'dev_protocols',
+        title: 'OEM APIs & Wire Protocols',
+        description: 'Direct Google Cloud, Samsung Knox, Apple ABM, and handset USB descriptor tooling.',
+        tools: [
+          {
+            id: 'sdk-oem',
+            label: 'sdk.oem · Dev & API',
+            shortTag: 'Google · Knox · Apple · Hotspot 9877',
+            description: 'Unified Cloud MDM SDK console, Hotspot 9877 API controls, and local webhook inspector.',
+            plainSummary: 'Developer dashboard to hook up Google Zero-Touch, Samsung Knox, Apple MDM, and Hotspot port 9877 webhooks.',
+            howToUse: 'Open -> Pick your vendor API or Hotspot panel -> Test requests and inspect JSON responses.',
+            subGroupTitle: 'OEM APIs & Wire Protocols',
+            groupId: 'connect',
+            keywords: ['sdk', 'api', 'dev', 'rest', 'webhook', 'cloud'],
+          },
+          {
+            id: 'oem-protocols',
+            label: 'Google & Samsung Protocols',
+            shortTag: 'Pixel Fastboot · Samsung *#0808# & AT',
+            description: 'Pixel Fastboot/AOA v2 and Samsung Odin, Exynos EUB, AT Modem, and *#0808# diagnostics.',
+            plainSummary: 'Low-level cheat sheet & buttons for Pixel Fastboot/AOA and Samsung hidden *#0808# USB & AT modem commands.',
+            howToUse: 'Plug in Samsung or Pixel -> Pick the matching protocol card -> Send modem or USB mode switch commands.',
+            subGroupTitle: 'OEM APIs & Wire Protocols',
+            groupId: 'connect',
+            keywords: ['protocol', 'samsung', 'pixel', 'modem', 'at'],
+          },
+          {
+            id: 'profiles',
+            label: 'OEM Profiles Matrix',
+            shortTag: 'Brand Templates & Setup IDs',
+            description: 'Switch or expand manufacturer staging profiles, setup packages, and USB IDs.',
+            plainSummary: 'Master phone-brand directory showing exactly which Setup Wizard and launcher package every brand uses.',
+            howToUse: 'Click any phone brand card to set it active, or click Add Profile to teach PowerStage a new brand.',
+            subGroupTitle: 'OEM APIs & Wire Protocols',
+            groupId: 'connect',
+            keywords: ['oem', 'profile', 'manufacturer', 'setup package', 'expand', 'samsung', 'pixel', 'motorola', 'xiaomi'],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'stage',
+    indexLabel: '02',
+    title: 'Stage & Setup',
+    shortTitle: 'Staging',
+    summary: 'Skip the Welcome setup screens fast, run multi-step checklists, mirror broken screens, test hardware QC, and manage apps.',
+    defaultTab: 'staging',
+    subGroups: [
+      {
+        id: 'oobe_playbooks',
+        title: 'Day-0 Setup & Playbooks',
+        description: 'Dismiss initial setup wizards rapidly and run repeatable multi-step onboarding sequences.',
+        tools: [
+          {
+            id: 'staging',
+            label: 'Staging Hub',
+            shortTag: 'Skip Welcome Screen (OOBE) Bench',
+            description: 'Single-device staging pipeline, Setup Wizard watcher, admin delegation, and instant shortcuts.',
+            plainSummary: 'The main one-phone workbench: skip the tedious Welcome/Wi-Fi setup screens, arm admin rights, and verify home screen.',
+            howToUse: 'Connect phone via USB -> Pick phone brand -> Click "Stage Device" to punch straight to the home screen.',
+            subGroupTitle: 'Day-0 Setup & Playbooks',
+            groupId: 'stage',
+            keywords: ['oobe', 'setup', 'wizard', 'exit', 'staging', 'single'],
+          },
+          {
+            id: 'custom-launcher',
+            label: 'Custom Startup Launcher',
+            shortTag: 'Boot-to-Home Injector · Kill Wizards',
+            description: 'Injects a lightweight custom HOME launcher immediately upon startup, terminates Setup Wizard processes, and lands straight on home.',
+            plainSummary: 'Injects a fast minimal home screen right on boot, stops all Setup Wizard processes, and jumps straight to the home screen.',
+            howToUse: 'Pick a launcher preset or drop a custom APK -> Click Inject Launcher & Launch Home -> Land on home immediately.',
+            subGroupTitle: 'Day-0 Setup & Playbooks',
+            groupId: 'stage',
+            keywords: ['launcher', 'startup', 'boot', 'home screen', 'inject', 'setup wizard', 'kiosk', 'oobe', 'apk'],
+          },
+          {
+            id: 'job-workflows',
+            label: '1-Click Job Workflows',
+            shortTag: 'Custom Multi-Step Shop Routines',
+            description: 'Build, pin, and launch 1-click multi-step workflows for customer setup, trade-in intake, repair backup, and resale checks.',
+            plainSummary: 'Run everyday multi-step technician jobs in one click, or build and pin your own repeatable workflow steps locally.',
+            howToUse: 'Run any pinned job straight from the main menu, or open this workbench to add, reorder, and save custom job workflows.',
+            subGroupTitle: 'Day-0 Setup & Playbooks',
+            groupId: 'stage',
+            keywords: ['workflow', 'job', '1-click', 'automation', 'intake', 'batch', 'routine', 'backup', 'setup'],
+          },
+          {
+            id: 'playbooks',
+            label: 'Stage Playbooks',
+            shortTag: 'Automated Step-by-Step Recipes',
+            description: 'Multi-step sequential Android + Host playbooks saved and synced across sessions.',
+            plainSummary: 'Save your favorite combo of steps (e.g. Skip Setup -> Install APK -> Set DPI) and replay them on every phone in 1 click.',
+            howToUse: 'Open -> Pick a pre-built playbook or chain your own steps -> Hit Run Playbook.',
+            subGroupTitle: 'Day-0 Setup & Playbooks',
+            groupId: 'stage',
+            keywords: ['playbook', 'steps', 'automation', 'sequence'],
+          },
+          {
+            id: 'setup-settings',
+            label: 'Setup Exit Settings',
+            shortTag: 'Timing & Target Packages',
+            description: 'Configure monitored Setup Wizard packages, exit triggers, and automatic OOBE guards.',
+            plainSummary: 'Settings knob for Setup Exit — choose when it fires (instant vs timer) and which setup apps it shuts down.',
+            howToUse: 'Open -> Toggle setup packages on/off -> Pick Immediate or Delay timing -> Save.',
+            subGroupTitle: 'Day-0 Setup & Playbooks',
+            groupId: 'stage',
+            keywords: ['settings', 'packages', 'triggers', 'oobe'],
+          },
+        ],
+      },
+      {
+        id: 'qc_parts_power',
+        title: 'Hardware QC, Parts & Charging',
+        description: 'Verify genuine components, touchscreen health, battery cycles, and USB-PD negotiation.',
+        tools: [
+          {
+            id: 'qc',
+            label: '30-Point QC Suite',
+            shortTag: 'Full Phone Health Checkup',
+            description: 'Cosmetic grading, display touch grid, speakers, microphones, and sensor checks.',
+            plainSummary: 'Interactive phone physical: checks dead touch pixels, speakers, mics, cameras, and buttons so you catch lemons fast.',
+            howToUse: 'Connect phone -> Go card by card (draw on grid, test audio, check cameras) -> Save overall Grade.',
+            subGroupTitle: 'Hardware QC, Parts & Charging',
+            groupId: 'stage',
+            keywords: ['qc', 'test', 'touch', 'screen', 'grade', 'sensors'],
+          },
+          {
+            id: 'parts',
+            label: 'OEM Parts & Serials',
+            shortTag: 'Check for Swapped / Fake Parts',
+            description: 'Verify display panel, touch controller, battery BMS, and camera module serials.',
+            plainSummary: 'Pulls hidden hardware serial numbers so you know if the screen, battery, or camera was swapped with aftermarket parts.',
+            howToUse: 'Plug phone in via ADB -> Click Scan Hardware Serials -> Check for any mismatched flags.',
+            subGroupTitle: 'Hardware QC, Parts & Charging',
+            groupId: 'stage',
+            keywords: ['parts', 'serial', 'nvram', 'display', 'battery'],
+          },
+          {
+            id: 'charging',
+            label: 'Battery & USB-PD',
+            shortTag: 'Live Watts, Volts & Battery Health',
+            description: 'Live voltage/current curve, Samsung 45W PPS profiling, and USB-C CC pin diagnostics.',
+            plainSummary: 'Live power meter! Shows exact charging watts, volts, temp, and battery wear so you can spot bad USB-C ports.',
+            howToUse: 'Plug phone into USB -> Click Start Live Monitor -> Watch the wattage & temperature chart.',
+            subGroupTitle: 'Hardware QC, Parts & Charging',
+            groupId: 'stage',
+            keywords: ['battery', 'charging', 'watt', 'pd', 'pps', 'usb-c'],
+          },
+          {
+            id: 'mirror',
+            label: 'Screen Mirror & Touch',
+            shortTag: 'Mouse-Control Broken Screens',
+            description: 'Mirror connected Android display in browser with touch clicks, screenshots, and recording.',
+            plainSummary: 'Streams the phone screen live in Chrome so you can tap, swipe, and rescue data even if the glass touch is dead.',
+            howToUse: 'Connect via ADB -> Click Start Mirror -> Click or drag right on the video window to control the phone.',
+            subGroupTitle: 'Hardware QC, Parts & Charging',
+            groupId: 'stage',
+            keywords: ['mirror', 'scrcpy', 'screen', 'remote', 'touch'],
+          },
+        ],
+      },
+      {
+        id: 'apps_ios',
+        title: 'Packages, System & iOS',
+        description: 'Manage installed APKs, live Android processes, or switch directly to Apple iPhone staging.',
+        tools: [
+          {
+            id: 'appmanager',
+            label: 'Package Manager',
+            shortTag: 'Freeze, Enable & Grant Apps',
+            description: 'Inspect, enable, freeze, or grant permissions for installed Android packages and DPC apps.',
+            plainSummary: 'Full app control panel: search any installed APK on the phone to freeze bloatware, re-enable it, or force-grant permissions.',
+            howToUse: 'Connect via ADB -> Load App List -> Search app name -> Click Enable, Disable, or Grant Permissions.',
+            subGroupTitle: 'Packages, System & iOS',
+            groupId: 'stage',
+            keywords: ['package', 'apk', 'app', 'dpc', 'permissions'],
+          },
+          {
+            id: 'sysinternals',
+            label: 'Android Sysinternals',
+            shortTag: 'Live Processes & Network Connections',
+            description: 'Live process tree, open TCP connections, open file handles, and boot receivers.',
+            plainSummary: 'Power-user Task Manager for Android — see every background app eating CPU, open network sockets, and auto-start hooks.',
+            howToUse: 'Connect via ADB -> Open -> Click Refresh to view running processes and active internet connections.',
+            subGroupTitle: 'Packages, System & iOS',
+            groupId: 'stage',
+            keywords: ['sysinternals', 'process', 'tcp', 'sockets', 'lsof'],
+          },
+          {
+            id: 'apple-ios',
+            label: 'Apple iOS Staging',
+            shortTag: 'iPhone & iPad USB Hub',
+            description: 'Pair iPhones and iPads via WebUSB usbmuxd, push MDM profiles, and unpair trust records.',
+            plainSummary: 'Dedicated workspace for iPhones & iPads: read device info over USB, push .mobileconfig profiles, and clear iTunes trust.',
+            howToUse: 'Plug iPhone in -> Tap "Trust" on iPhone -> Click Pair Apple Device -> Pick action.',
+            subGroupTitle: 'Packages, System & iOS',
+            groupId: 'stage',
+            keywords: ['apple', 'ios', 'iphone', 'ipad', 'usbmuxd', 'mobileconfig'],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'hardware',
+    indexLabel: '03',
+    title: 'Hardware & Flashing',
+    shortTitle: 'Flashing',
+    summary: 'Browser firmware flashers (Fastboot, Samsung Odin), dead-phone unbrick tools (EDL/BROM), USB driver fixes, and custom ROMs.',
+    defaultTab: 'fastboot',
+    subGroups: [
+      {
+        id: 'chipset_flashers',
+        title: 'Chipset & Bootloader Flashers',
+        description: 'Flash partitions directly from Chrome without installing vendor desktop suites.',
+        tools: [
+          {
+            id: 'fastboot',
+            label: 'Fastboot Flasher',
+            shortTag: 'Flash Boot / Recovery / Unlock',
+            description: 'Browser WebUSB fastboot flashing for boot, init_boot, recovery, and super slots.',
+            plainSummary: 'Flashes Android system files (.img) straight from your browser when the phone is in Fastboot/Bootloader mode.',
+            howToUse: 'Boot phone into Fastboot (Power + Vol Down) -> Click Connect -> Pick your .img file and target partition -> Flash.',
+            subGroupTitle: 'Chipset & Bootloader Flashers',
+            groupId: 'hardware',
+            keywords: ['fastboot', 'flash', 'bootloader', 'pixel', 'partition'],
+          },
+          {
+            id: 'odin',
+            label: 'Samsung Odin / LOKE',
+            shortTag: 'Browser Samsung Firmware Flasher',
+            description: 'Direct WebUSB Odin flasher for BL, AP, CP, CSC tarballs and PIT partition inspection.',
+            plainSummary: 'Run Samsung Odin right inside Chrome! Flash stock Galaxy firmware tarballs without downloading sketchy Windows EXEs.',
+            howToUse: 'Boot Samsung to Download Mode -> Connect WebUSB -> Load BL/AP/CP/CSC files -> Start Flash.',
+            subGroupTitle: 'Chipset & Bootloader Flashers',
+            groupId: 'hardware',
+            keywords: ['odin', 'samsung', 'loke', 'download mode', 'pit'],
+          },
+          {
+            id: 'edl',
+            label: 'Qualcomm EDL 9008',
+            shortTag: 'Snapdragon Dead-Phone Rescue',
+            description: 'Emergency Download mode recovery client for Qualcomm Snapdragon handsets.',
+            plainSummary: 'Last-resort emergency rescue for bricked Snapdragon phones showing up as Qualcomm 9008.',
+            howToUse: 'Enter EDL 9008 mode -> Connect -> Load your Firehose programmer (.mbn/.elf) -> Probe or restore partitions.',
+            subGroupTitle: 'Chipset & Bootloader Flashers',
+            groupId: 'hardware',
+            keywords: ['edl', '9008', 'qualcomm', 'firehose', 'unbrick'],
+          },
+          {
+            id: 'mtk',
+            label: 'MTK & UniSoC BROM',
+            shortTag: 'MediaTek & UniSoC Unbrick',
+            description: 'MediaTek & UniSoC BootROM handshake and partition emergency recovery lab.',
+            plainSummary: 'Low-level chip rescue bench for bricked MediaTek & UniSoC phones before Android even boots.',
+            howToUse: 'Power phone off -> Hold Vol button while plugging USB -> Handshake BootROM -> Read or flash recovery.',
+            subGroupTitle: 'Chipset & Bootloader Flashers',
+            groupId: 'hardware',
+            keywords: ['mtk', 'mediatek', 'brom', 'unisoc'],
+          },
+          {
+            id: 'gsi-deployer',
+            label: 'Treble GSI Flasher',
+            shortTag: 'Install Clean Android / Lineage / Graphene',
+            description: 'Deploy clean Project Treble Generic System Images over WebUSB Fastbootd.',
+            plainSummary: 'Replaces heavy brand software with a clean Generic System Image (AOSP, LineageOS, Graphene) over Fastbootd.',
+            howToUse: 'Reboot phone to Fastbootd -> Connect -> Pick GSI system.img -> Flash and wipe userdata.',
+            subGroupTitle: 'Chipset & Bootloader Flashers',
+            groupId: 'hardware',
+            keywords: ['gsi', 'rom', 'lineage', 'graphene', 'aosp'],
+          },
+        ],
+      },
+      {
+        id: 'firmware_scripts_triage',
+        title: 'Firmware, Drivers & Crash Logs',
+        description: 'Fix OS USB drivers, browse verified ROMs, inspect kernel panics, and export shell daemons.',
+        tools: [
+          {
+            id: 'firmware',
+            label: 'Stock Firmware Hub',
+            shortTag: 'Verified ROM Links & SHA-256 Check',
+            description: 'Manufacturer firmware catalog, SHA-256 package verifier, and firmware API hub.',
+            plainSummary: 'Find clean official stock firmware links and verify downloaded ZIP/TAR checksums so you never flash a corrupt file.',
+            howToUse: 'Pick your brand/model -> Check official download source or drop a file to verify its SHA-256 hash.',
+            subGroupTitle: 'Firmware, Drivers & Crash Logs',
+            groupId: 'hardware',
+            keywords: ['firmware', 'rom', 'stock', 'sha256'],
+          },
+          {
+            id: 'drivers',
+            label: 'USB Driver & udev Setup',
+            shortTag: 'Fix Windows & Linux USB Blocks',
+            description: 'One-click Linux udev permission rules and Windows WinUSB driver setup guides.',
+            plainSummary: 'Fixes USB "No Permission" or "Device in Use" errors on both Windows (WinUSB) and Linux (udev rules).',
+            howToUse: 'Pick your computer OS -> Copy/download the 1-click setup script -> Run as Admin -> Unplug and replug phone.',
+            subGroupTitle: 'Firmware, Drivers & Crash Logs',
+            groupId: 'hardware',
+            keywords: ['driver', 'udev', 'winusb', 'usb'],
+          },
+          {
+            id: 'hardware',
+            label: 'Hardware Triage Toolkit',
+            shortTag: 'Modem Check & Quick Recovery',
+            description: 'Low-level device triage, modem diagnostics, and quick recovery shortcuts.',
+            plainSummary: 'Handy toolbox for stubborn hardware bugs — check dead baseband/signal, test sensors, or jump to recovery.',
+            howToUse: 'Connect phone -> Pick the problem area (Signal / Boot / Bloat) -> Run the one-click check.',
+            subGroupTitle: 'Firmware, Drivers & Crash Logs',
+            groupId: 'hardware',
+            keywords: ['hardware', 'triage', 'modem'],
+          },
+          {
+            id: 'crash',
+            label: 'Crash Forensic Blackbox',
+            shortTag: 'Find Why a Phone Boot-Loops',
+            description: 'Capture kernel panics, ramoops, and native tombstones to diagnose boot loops.',
+            plainSummary: 'Pulls hidden Android crash memory (ramoops/pstore) so you know if a boot-loop is bad software or dying hardware.',
+            howToUse: 'Connect phone via ADB -> Click Extract Blackbox -> Check red panic/thermal warnings.',
+            subGroupTitle: 'Firmware, Drivers & Crash Logs',
+            groupId: 'hardware',
+            keywords: ['crash', 'panic', 'bootloop', 'tombstone', 'ramoops'],
+          },
+          {
+            id: 'scripts',
+            label: 'Standalone Daemons & Scripts',
+            shortTag: 'Export Bash / Python / Boot Scripts',
+            description: 'Generate ready-to-run shell/ADB automation daemons tuned to the active device profile.',
+            plainSummary: 'Generates copy-paste Bash, Python, and Android BootReceiver scripts so your setup runs even without this web app open.',
+            howToUse: 'Pick your language (Bash / Python / Android Boot) -> Copy or Download the auto-generated script.',
+            subGroupTitle: 'Firmware, Drivers & Crash Logs',
+            groupId: 'hardware',
+            keywords: ['script', 'bash', 'daemon', 'generator'],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'fleet',
+    indexLabel: '04',
+    title: 'Fleet & Enterprise',
+    shortTitle: 'Fleet',
+    summary: 'Stage racks of up to 16 phones at once, manage Samsung Knox & company MDM, push eSIM/5G settings, and run RF/field tools.',
+    defaultTab: 'bulk',
+    subGroups: [
+      {
+        id: 'depot_batch',
+        title: 'Multi-Device & Depot Operations',
+        description: 'Stage racks of phones simultaneously and track warehouse shift throughput.',
+        tools: [
+          {
+            id: 'bulk',
+            label: '16-Port Batch Hub',
+            shortTag: 'Run 16 Phones at the Same Time',
+            description: 'Monitor up to 16 phones simultaneously over USB/ADB with parallel batch actions.',
+            plainSummary: 'Plug a giant USB hub with up to 16 phones and stage, wipe, or install apps on ALL of them at once.',
+            howToUse: 'Plug phones into your USB hub -> Click Scan Hub -> Hit "Batch Execute" to push the action to every port.',
+            subGroupTitle: 'Multi-Device & Depot Operations',
+            groupId: 'fleet',
+            keywords: ['batch', 'bulk', '16-port', 'hub', 'parallel', 'fleet'],
+          },
+          {
+            id: 'warehouse-hud',
+            label: 'Warehouse Multi-Bench',
+            shortTag: 'Shop Speed Stats & Packing CSV',
+            description: 'Live shift throughput, CSV pallet manifests, and multi-bench floor metrics.',
+            plainSummary: 'Scoreboard for repair shops & depots: tracks phones finished today and exports clean CSV packing lists.',
+            howToUse: 'Open during a batch run -> Watch live counter -> Click Export Manifest CSV at shift end.',
+            subGroupTitle: 'Multi-Device & Depot Operations',
+            groupId: 'fleet',
+            keywords: ['warehouse', 'hud', 'manifest', 'bench', 'kpi'],
+          },
+          {
+            id: 'depot-ops',
+            label: 'Enterprise Depot Ops',
+            shortTag: 'Warehouse Kitting & SLA Bench',
+            description: 'High-volume warehouse staging workbench with batch labeling and SLA tracking.',
+            plainSummary: 'All-in-one shop-floor view combining batch staging, barcode stickers, and deadline tracking.',
+            howToUse: 'Open -> Select your active batch job -> Step through intake, stage, and sticker printing.',
+            subGroupTitle: 'Multi-Device & Depot Operations',
+            groupId: 'fleet',
+            keywords: ['depot', 'enterprise', 'warehouse', 'kitting'],
+          },
+          {
+            id: 'admin',
+            label: 'Device Admin & DPC Control',
+            shortTag: 'Grant Boss/Owner Control Over Phone',
+            description: 'Configure Device Owner policies, DPC privileges, and lock-task kiosk enforcement.',
+            plainSummary: 'Sets up PowerStage or your company app as the "Device Owner" boss on Android — unlocking kiosk lock and silent installs.',
+            howToUse: 'Make sure no Google account is signed in -> Click Arm Device Owner -> Verify Owner status turns green.',
+            subGroupTitle: 'Multi-Device & Depot Operations',
+            groupId: 'fleet',
+            keywords: ['admin', 'dpc', 'device owner', 'kiosk'],
+          },
+        ],
+      },
+      {
+        id: 'mdm_carrier',
+        title: 'MDM, Zero-Touch & Carriers',
+        description: 'Enroll corporate fleets via 6-Tap QR, Knox Mobile Enrollment, eSIM profiles, and carrier APNs.',
+        tools: [
+          {
+            id: 'mdm',
+            label: 'Enterprise MDM & DPC',
+            shortTag: 'Enroll in Intune / SOTI / Workspace ONE',
+            description: 'Build enrollment JSON, kiosk bundles, and DPC extras for major UEM platforms.',
+            plainSummary: 'Prepares plug-and-play enrollment bundles for company management tools like Microsoft Intune, SOTI, and Workspace ONE.',
+            howToUse: 'Pick your MDM platform -> Fill Wi-Fi & server extras -> Generate QR code or push via ADB.',
+            subGroupTitle: 'MDM, Zero-Touch & Carriers',
+            groupId: 'fleet',
+            keywords: ['mdm', 'uem', 'intune', 'workspace', 'soti'],
+          },
+          {
+            id: 'mdm-studio',
+            label: 'MDM Policy & Workflow Studio',
+            shortTag: 'AMAPI JSON · .mobileconfig · Step Workflows',
+            description: 'Author standards-compliant Android Management API policies, Apple .mobileconfig profiles, 6-tap provisioning QR payloads, and ordered enrollment workflows.',
+            plainSummary: 'From-scratch builder for authorized company phone policies and step-by-step enrollment workflows across Android Enterprise and Apple Supervised fleets.',
+            howToUse: 'Pick a starter template or platform -> Customize workflow steps, security rules, Wi-Fi & apps -> Export JSON, .mobileconfig, or QR.',
+            subGroupTitle: 'MDM, Zero-Touch & Carriers',
+            groupId: 'fleet',
+            keywords: ['mdm', 'policy', 'workflow', 'amapi', 'mobileconfig', 'apple', 'android', 'enrollment', 'kiosk', 'cope'],
+          },
+          {
+            id: 'zerotouch',
+            label: 'Zero-Touch & WebAPK QR',
+            shortTag: '6-Tap Welcome QR Enrollment',
+            description: 'Generate scannable Welcome-screen QR provisioning codes and instant APK links.',
+            plainSummary: 'Skip typing passwords on fresh phones: tap the Welcome screen 6 times and scan this QR code to auto-connect Wi-Fi & enroll.',
+            howToUse: 'Enter Wi-Fi name/password & DPC link -> Tap blank Welcome screen 6x on phone -> Point camera at QR.',
+            subGroupTitle: 'MDM, Zero-Touch & Carriers',
+            groupId: 'fleet',
+            keywords: ['zerotouch', 'qr', '6-tap', 'webapk', 'provision'],
+          },
+          {
+            id: 'knox-suite',
+            label: 'Samsung Knox Suite',
+            shortTag: 'Samsung Knox, Guard & Firmware Rules',
+            description: 'Samsung Knox Mobile Enrollment, Knox Guard state, E-FOTA firmware control, and Vault.',
+            plainSummary: 'Everything Samsung business-related in one tab: check Knox Guard locks, prep Knox Mobile Enrollment, and freeze OS updates.',
+            howToUse: 'Connect Samsung phone -> Pick Knox tool tab -> Run check or generate Knox profile JSON.',
+            subGroupTitle: 'MDM, Zero-Touch & Carriers',
+            groupId: 'fleet',
+            keywords: ['knox', 'samsung', 'kme', 'kg', 'efota'],
+          },
+          {
+            id: 'apn',
+            label: 'Australian & Global 5G APN',
+            shortTag: 'Push Carrier Mobile Data Settings',
+            description: 'One-click carrier APN profiles for Australian and international 5G networks.',
+            plainSummary: 'Fixes missing 4G/5G mobile data by injecting verified Telstra, Optus, Vodafone, or global APN carrier settings.',
+            howToUse: 'Connect phone -> Pick your carrier -> Click Push APN -> Restart mobile data if needed.',
+            subGroupTitle: 'MDM, Zero-Touch & Carriers',
+            groupId: 'fleet',
+            keywords: ['apn', '5g', 'telstra', 'optus', 'vodafone', 'carrier'],
+          },
+          {
+            id: 'esim',
+            label: 'Fleet eSIM Manager',
+            shortTag: 'Load Digital eSIM Profiles',
+            description: 'Prepare and inspect eUICC activation codes and batch eSIM fleet assignments.',
+            plainSummary: 'Check if a phone supports eSIM, read its digital EID number, and prep carrier activation codes without physical SIM cards.',
+            howToUse: 'Connect phone -> Click Read EID -> Paste carrier SM-DP+ code to queue activation.',
+            subGroupTitle: 'MDM, Zero-Touch & Carriers',
+            groupId: 'fleet',
+            keywords: ['esim', 'sim', 'lpa', 'euicc'],
+          },
+          {
+            id: 'apk',
+            label: 'Bulk Split-APK Sideload',
+            shortTag: 'Install .APK / .APKS + Grant All',
+            description: 'Install multi-split APK bundles with automatic runtime permission grants.',
+            plainSummary: 'Install regular APKs or split app bundles straight over USB and auto-approve their permissions so users never get nagged.',
+            howToUse: 'Connect via ADB -> Select .apk or .apks files -> Click Sideload Bundle.',
+            subGroupTitle: 'MDM, Zero-Touch & Carriers',
+            groupId: 'fleet',
+            keywords: ['apk', 'sideload', 'split', 'install'],
+          },
+          {
+            id: 'fleet-settings',
+            label: 'Fleet Settings Standardizer',
+            shortTag: 'Snap Animations · Keep Screen On · Clock',
+            description: 'Enforce standardized display, timezone, keyboard, and network defaults across racks.',
+            plainSummary: 'Applies your clean shop defaults in one click: faster 0.5x animations, screen stays awake on USB, and right timezone.',
+            howToUse: 'Connect phone(s) -> Check the settings you want -> Click Apply Standards.',
+            subGroupTitle: 'MDM, Zero-Touch & Carriers',
+            groupId: 'fleet',
+            keywords: ['settings', 'standardize', 'locale', 'timezone'],
+          },
+          {
+            id: 'wireless-mdns',
+            label: 'Wireless mDNS Staging',
+            shortTag: 'Stage Over Wi-Fi (No Cable)',
+            description: 'Pair and stage cable-free over local Wi-Fi using Android Wireless Debugging port & PIN.',
+            plainSummary: 'Pair Android 11+ phones over Wi-Fi with their 6-digit pairing code so you can run ADB commands without holding a cable.',
+            howToUse: 'Open Wireless Debugging on phone -> Tap Pair with code -> Type IP, Port, and 6-digit code here.',
+            subGroupTitle: 'MDM, Zero-Touch & Carriers',
+            groupId: 'fleet',
+            keywords: ['wireless', 'mdns', 'wifi', 'pair'],
+          },
+        ],
+      },
+      {
+        id: 'field_security_labs',
+        title: 'Authorized Hardware & Field Labs',
+        description: 'Specialized bench integrations for RF, automotive OBD-II, WLAN audits, and encrypted tunnels.',
+        tools: [
+          {
+            id: 'flipper-zero',
+            label: 'Flipper Zero Lab',
+            shortTag: 'Flipper USB CLI & RF Viewer',
+            description: 'Browser WebSerial CLI for Flipper Zero plus Sub-GHz/IR/NFC file inspection.',
+            plainSummary: 'Plug in a Flipper Zero over USB right in Chrome to run CLI commands or inspect Sub-GHz, NFC, and IR captures.',
+            howToUse: 'Plug Flipper Zero in via USB-C -> Click Connect WebSerial -> Run commands or drop .sub/.nfc files.',
+            subGroupTitle: 'Authorized Hardware & Field Labs',
+            groupId: 'fleet',
+            keywords: ['flipper', 'rf', 'nfc', 'ir', 'serial'],
+          },
+          {
+            id: 'wifi-pineapple',
+            label: 'WiFi Pineapple Defense',
+            shortTag: 'Check Wi-Fi Security & Rogue Hotspots',
+            description: 'Authorized wireless security audit, Evil-Twin detection, and handset Wi-Fi posture checks.',
+            plainSummary: 'Blue-team Wi-Fi defense check: spots fake Evil-Twin hotspots and verifies phones use safe Wi-Fi security.',
+            howToUse: 'Open -> Scan or paste Wi-Fi BSSID info -> Review security flags & rogue AP alerts.',
+            subGroupTitle: 'Authorized Hardware & Field Labs',
+            groupId: 'fleet',
+            keywords: ['wifi', 'pineapple', 'wlan', 'audit'],
+          },
+          {
+            id: 'autel-km100x',
+            label: 'Autel KM100X OBD-II',
+            shortTag: 'Car Key & VIN Decoder Bench',
+            description: 'Authorized automotive locksmith work-order gate, ISO 3779 VIN lookup, and OBD-II telemetry.',
+            plainSummary: 'Helper desk for authorized car key techs: decodes 17-digit VINs, logs work orders, and reads Autel OBD-II state.',
+            howToUse: 'Open -> Enter 17-char VIN & work-order consent -> Decode vehicle specs or link OBD bridge.',
+            subGroupTitle: 'Authorized Hardware & Field Labs',
+            groupId: 'fleet',
+            keywords: ['autel', 'obd', 'vin', 'car', 'automotive'],
+          },
+          {
+            id: 'hackerschoice',
+            label: 'THC / gsocket Lab',
+            shortTag: 'Encrypted Remote Relay Tunnel',
+            description: 'Encrypted gsocket peer relay guide and remote ADB tunnel toolkit.',
+            plainSummary: 'Creates an encrypted peer-to-peer tunnel when you need to reach a remote workbench through firewalls/NAT.',
+            howToUse: 'Generate a shared secret -> Run the gsocket relay command on both ends -> Forward ADB port safely.',
+            subGroupTitle: 'Authorized Hardware & Field Labs',
+            groupId: 'fleet',
+            keywords: ['gsocket', 'thc', 'tunnel', 'remote'],
+          },
+          {
+            id: 'sec-defense',
+            label: 'Ethical SecOps & Defense',
+            shortTag: 'Defensive Phone & Network Check',
+            description: 'Defensive posture scanner, read-only Nmap triage, and sandbox countermeasures.',
+            plainSummary: 'Defensive security checkup to make sure your test phones and shop bench network have no wide-open ports or sneaky leaks.',
+            howToUse: 'Open -> Pick a defensive scan preset -> Review open ports or risky Android flags.',
+            subGroupTitle: 'Authorized Hardware & Field Labs',
+            groupId: 'fleet',
+            keywords: ['security', 'defense', 'blue-team', 'nmap'],
+          },
+        ],
+      },
+    ],
+  },
+  {
+    id: 'compliance',
+    indexLabel: '05',
+    title: 'Cleanse, Forensics & Audit',
+    shortTitle: 'Audit',
+    summary: 'Certified data wipes before resale, stolen/lock checks, buyer PDF certificates, barcode stickers, and read-only forensics.',
+    defaultTab: 'nist',
+    subGroups: [
+      {
+        id: 'sanitization_resale',
+        title: 'Sanitization, Locks & Resale',
+        description: 'Erase data cryptographically, verify FRP/Knox/IMEI clean status, and print resale certs.',
+        tools: [
+          {
+            id: 'nist',
+            label: 'NIST 800-88 Wipe',
+            shortTag: 'Certified Erase + Signed Receipt',
+            description: 'Standards-aligned cryptographic sanitization and signed wipe certificate workflow.',
+            plainSummary: 'Wipes phones completely clean to strict NIST resale rules so zero old owner data can ever be recovered.',
+            howToUse: 'Connect phone -> Verify model/IMEI -> Run Cryptographic Sanitize -> Download Wipe Proof PDF.',
+            subGroupTitle: 'Sanitization, Locks & Resale',
+            groupId: 'compliance',
+            keywords: ['nist', 'wipe', 'erase', 'sanitize', 'keymint', 'refurb'],
+          },
+          {
+            id: 'nist-warroom',
+            label: 'NIST Warroom & ADISA',
+            shortTag: 'Saved Wipe Vault & Audit Export',
+            description: 'Sanitization certificate vault, ADISA dossier export, and CFTT verification controls.',
+            plainSummary: 'Your saved archive of every phone wipe certificate — export clean audit bundles anytime an auditor asks.',
+            howToUse: 'Open -> Search past wiped serials/IMEIs -> Click Export ADISA/NIST Bundle.',
+            subGroupTitle: 'Sanitization, Locks & Resale',
+            groupId: 'compliance',
+            keywords: ['warroom', 'adisa', 'cftt', 'vault', 'certificate'],
+          },
+          {
+            id: 'lock-analyzer',
+            label: 'Lock & State Analyzer',
+            shortTag: 'Check Google FRP, Knox & SIM Lock',
+            description: 'Audit Google FRP, Samsung KG/Account, carrier SIM locks, and bootloader status.',
+            plainSummary: 'Checks all the sneaky locks (Google FRP, Samsung Knox Guard, Carrier SIM, Bootloader) in one scan before buying or selling.',
+            howToUse: 'Connect phone -> Run Lock Scan -> Review green Clean vs locked warnings.',
+            subGroupTitle: 'Sanitization, Locks & Resale',
+            groupId: 'compliance',
+            keywords: ['lock', 'frp', 'kg', 'knox', 'sim', 'mdm'],
+          },
+          {
+            id: 'blacklist',
+            label: 'GSMA Blacklist & IMEI',
+            shortTag: 'Check Lost / Stolen / Financed',
+            description: 'Check IMEI Luhn validity, GSMA lost/stolen registries, and carrier financing posture.',
+            plainSummary: 'Validates any 15-digit IMEI and checks for lost/stolen or unpaid financing flags so you do not buy a brick.',
+            howToUse: 'Type or webcam-scan the IMEI -> Click Run Check -> Verify Clean status.',
+            subGroupTitle: 'Sanitization, Locks & Resale',
+            groupId: 'compliance',
+            keywords: ['imei', 'gsma', 'blacklist', 'stolen'],
+          },
+          {
+            id: 'certs',
+            label: 'Resale Certs & Thermal Labels',
+            shortTag: 'Buyer PDF Report + 2" Stickers',
+            description: 'Generate customer-ready grading certificates and 2-inch thermal asset barcode labels.',
+            plainSummary: 'Prints sharp buyer trust certificates AND 2-inch Zebra barcode stickers for boxes and shelves.',
+            howToUse: 'Pick Cert or Label tab -> Confirm IMEI & grade -> Click Print PDF or Send to Thermal Printer.',
+            subGroupTitle: 'Sanitization, Locks & Resale',
+            groupId: 'compliance',
+            keywords: ['label', 'barcode', 'printer', 'thermal', 'certificate'],
+          },
+          {
+            id: 'csc',
+            label: 'Samsung CSC Switcher',
+            shortTag: 'Change Samsung Region / Carrier Code',
+            description: 'Inspect or switch Samsung carrier CSC region codes safely.',
+            plainSummary: 'Views or switches Samsung regional carrier codes (like XSA unlocked Australia vs Telstra/Optus) for clean updates & VoLTE.',
+            howToUse: 'Connect Samsung phone -> Check current CSC -> Pick target region code -> Apply.',
+            subGroupTitle: 'Sanitization, Locks & Resale',
+            groupId: 'compliance',
+            keywords: ['csc', 'samsung', 'carrier', 'region'],
+          },
+          {
+            id: 'debloat',
+            label: 'Carrier Debloater',
+            shortTag: '1-Click Remove Pre-Installed Junk',
+            description: 'Safely disable non-essential carrier bloatware before handing off staged devices.',
+            plainSummary: 'Clears out annoying carrier pre-installed bloatware apps cleanly in 1 click without hurting system stability.',
+            howToUse: 'Connect via ADB -> Pick bloatware preset or select apps -> Click Clean / Disable.',
+            subGroupTitle: 'Sanitization, Locks & Resale',
+            groupId: 'compliance',
+            keywords: ['debloat', 'uninstall', 'carrier', 'clean'],
+          },
+        ],
+      },
+      {
+        id: 'dfir_forensics',
+        title: 'DFIR Forensics & Custody',
+        description: 'Read-only logical extraction, SQLite WASM parsing, and tamper-evident custody chains.',
+        tools: [
+          {
+            id: 'forensics',
+            label: 'DFIR Logical Extractor',
+            shortTag: 'Read-Only Call / SMS / Evidence Pull',
+            description: 'Authorized read-only logical capture of call logs, SMS, Wi-Fi config, and SHA-256 seals.',
+            plainSummary: 'Pulls call logs, texts, and Wi-Fi info in strict read-only mode with SHA-256 tamper-proof custody seals.',
+            howToUse: 'Connect authorized phone -> Select data items -> Export hashed report.',
+            subGroupTitle: 'DFIR Forensics & Custody',
+            groupId: 'compliance',
+            keywords: ['forensics', 'dfir', 'extract', '800-101'],
+          },
+          {
+            id: 'forensic-ufd',
+            label: 'ForensicStage .UFD Suite',
+            shortTag: 'Inspect .UFD Images & SQLite DBs',
+            description: 'Full examiner workspace for .UFD image hashing, SQLite exploration, and custody PDFs.',
+            plainSummary: 'Forensics workbench to open .UFD evidence images, query phone SQLite databases right in your browser, and sign PDFs.',
+            howToUse: 'Open -> Drop a .UFD folder/image -> Browse SQLite tables or verify SHA-256 hashes.',
+            subGroupTitle: 'DFIR Forensics & Custody',
+            groupId: 'compliance',
+            keywords: ['ufd', 'sqlite', 'custody', 'forensicstage'],
+          },
+        ],
+      },
+      {
+        id: 'governance_legal',
+        title: 'Compliance, Training & Release',
+        description: 'Google Play policy scanner, LMS certification training, non-liability terms, and licensing.',
+        tools: [
+          {
+            id: 'compliance',
+            label: 'Policy 4.14 Audit',
+            shortTag: 'Safe Wording & Store Compliance',
+            description: 'Automated terminology linter ensuring Google Play and enterprise safety compliance.',
+            plainSummary: 'Scans the app wording and checklists to make sure everything stays compliant with Google Play & enterprise policies.',
+            howToUse: 'Open -> Click Run Policy Check -> Verify all checks show green.',
+            subGroupTitle: 'Compliance, Training & Release',
+            groupId: 'compliance',
+            keywords: ['compliance', 'policy', 'audit', 'play'],
+          },
+          {
+            id: 'lms',
+            label: 'Training & LMS',
+            shortTag: 'Lessons, Quizzes & Tech Certs',
+            description: 'Operator training modules, interactive labs, assessments, and completion certificates.',
+            plainSummary: 'Built-in crash course for new techs: bite-sized lessons, quick quizzes, and printable training certificates.',
+            howToUse: 'Open -> Pick Lesson 1 -> Read & pass the short quiz to unlock your certificate.',
+            subGroupTitle: 'Compliance, Training & Release',
+            groupId: 'compliance',
+            keywords: ['lms', 'training', 'learn', 'quiz', 'course'],
+          },
+          {
+            id: 'legal',
+            label: 'Legal & Non-Liability',
+            shortTag: 'Owner Permission & Safe-Use Rules',
+            description: 'Review device ownership authorization requirements, AOSP license disclosures, and safe-use terms.',
+            plainSummary: 'Plain terms reminding everyone to only service phones they own or have written owner consent to unlock/stage.',
+            howToUse: 'Open -> Review terms -> Confirm authorized use.',
+            subGroupTitle: 'Compliance, Training & Release',
+            groupId: 'compliance',
+            keywords: ['legal', 'terms', 'disclaimer', 'authorization'],
+          },
+          {
+            id: 'playstore',
+            label: 'Play Store Packaging',
+            shortTag: 'Release .AAB Build Checklist',
+            description: 'Pre-flight checklist and Android App Bundle (.aab) build packaging guide.',
+            plainSummary: 'Final pre-flight checklist before shipping the PowerStage Android companion app (.aab) to Google Play.',
+            howToUse: 'Open -> Follow signing & permission checklist step-by-step before uploading.',
+            subGroupTitle: 'Compliance, Training & Release',
+            groupId: 'compliance',
+            keywords: ['playstore', 'aab', 'apk', 'publish', 'release'],
+          },
+          {
+            id: 'outreach',
+            label: 'Enterprise Outreach',
+            shortTag: 'VIP Passes & Team Pilots',
+            description: 'Manage enterprise VIP licensing, pilot proposals, and outreach dispatch receipts.',
+            plainSummary: 'Manage team VIP keys, pilot shop rollouts, and enterprise licensing setups.',
+            howToUse: 'Open -> Generate or enter a VIP pilot pass and track rollout receipts.',
+            subGroupTitle: 'Compliance, Training & Release',
+            groupId: 'compliance',
+            keywords: ['outreach', 'vip', 'enterprise', 'license'],
+          },
+        ],
+      },
+    ],
+  },
+];
+
+export const WORKSPACE_GROUPS: WorkspaceGroupDefinition[] = RAW_GROUPS;
+
+export const ALL_WORKSPACE_TOOLS: WorkspaceToolItem[] = RAW_GROUPS.flatMap((g) =>
+  g.subGroups.flatMap((sg) => sg.tools)
+);
+
+const TAB_ALIAS_MAP: Partial<Record<TabKey, TabKey>> = {
+  single: 'staging',
+  fleet: 'bulk',
+  flashing: 'fastboot',
+  refurb: 'nist',
+  webadb: 'unified-adb',
+  terminal: 'unified-adb',
+  usb: 'unified-adb',
+  dev: 'sdk-oem',
+  'oem-api': 'sdk-oem',
+  policy: 'compliance',
+};
+
+export function resolveCanonicalTab(tab: TabKey): TabKey {
+  return TAB_ALIAS_MAP[tab] ?? tab;
+}
+
+export function findToolEntry(tab: TabKey): WorkspaceToolItem | undefined {
+  const canonical = resolveCanonicalTab(tab);
+  return ALL_WORKSPACE_TOOLS.find((t) => t.id === canonical);
+}
+
+export function findGroupForTab(tab: TabKey): WorkspaceGroupDefinition {
+  const canonical = resolveCanonicalTab(tab);
+  const found = WORKSPACE_GROUPS.find((g) =>
+    g.subGroups.some((sg) => sg.tools.some((t) => t.id === canonical))
+  );
+  return found ?? WORKSPACE_GROUPS[0];
+}
+
+export function getGroupDefinition(groupId: WorkspaceGroupId): WorkspaceGroupDefinition {
+  return WORKSPACE_GROUPS.find((g) => g.id === groupId) ?? WORKSPACE_GROUPS[0];
+}
+
+function normalizeWorkspaceSearchText(text: string): string {
+  return text.toLowerCase().replace(/[-_/]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+export function searchWorkspaceTools(query: string): WorkspaceToolItem[] {
+  const q = normalizeWorkspaceSearchText(query);
+  if (!q) return ALL_WORKSPACE_TOOLS;
+  return ALL_WORKSPACE_TOOLS.filter((tool) => {
+    const haystack = normalizeWorkspaceSearchText(
+      [
+        tool.label,
+        tool.description,
+        tool.plainSummary,
+        tool.howToUse,
+        tool.shortTag,
+        tool.subGroupTitle,
+        tool.id,
+        ...tool.keywords,
+      ].join(' ')
+    );
+    return haystack.includes(q);
+  });
+}

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="mBgGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#090d16"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="mGlowGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#06b6d4"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Full bleed background for Android dynamic masking shapes (circle, teardrop, squircle) -->
+  <rect width="512" height="512" fill="url(#mBgGrad)"/>
+
+  <!-- Safe Area (80% radius: within 51.2px to 460.8px) -->
+  <g transform="translate(64, 64) scale(0.75)">
+    <!-- Tech lines -->
+    <path d="M 60 160 L 140 160 L 180 200" fill="none" stroke="#334155" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="60" cy="160" r="10" fill="#06b6d4"/>
+    <path d="M 452 160 L 372 160 L 332 200" fill="none" stroke="#334155" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="452" cy="160" r="10" fill="#10b981"/>
+
+    <!-- Center Phone Frame -->
+    <rect x="176" y="112" width="160" height="288" rx="28" fill="#090d16" stroke="url(#mGlowGrad)" stroke-width="8"/>
+    <rect x="192" y="148" width="128" height="216" rx="12" fill="#0f172a"/>
+    <line x1="232" y1="130" x2="280" y2="130" stroke="#475569" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="256" cy="382" r="6" fill="#06b6d4"/>
+
+    <!-- Lightning Bolt -->
+    <path d="M 268 168 L 220 256 L 254 256 L 244 336 L 292 248 L 258 248 Z" fill="url(#mGlowGrad)"/>
+  </g>
+</svg>

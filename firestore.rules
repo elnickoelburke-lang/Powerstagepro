@@ -1,0 +1,1266 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Security Primitives & Enterprise RBAC Helpers
+    // =========================================================================
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string;
+    }
+
+    function authEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    function isBootstrapAdmin() {
+      return isSignedIn()
+        && authEmail() == 'elnickoelburke@gmail.com';
+    }
+
+    function hasTeamMemberDoc() {
+      return isSignedIn()
+        && exists(/databases/$(database)/documents/team_members/$(authEmail()));
+    }
+
+    function teamMemberDoc() {
+      return get(/databases/$(database)/documents/team_members/$(authEmail())).data;
+    }
+
+    function isRevokedMember() {
+      return hasTeamMemberDoc()
+        && teamMemberDoc().status == 'revoked';
+    }
+
+    function isActiveTeamRole(roles) {
+      return hasTeamMemberDoc()
+        && teamMemberDoc().status == 'active'
+        && teamMemberDoc().role in roles;
+    }
+
+    function isAdmin() {
+      return isBootstrapAdmin() || isActiveTeamRole(['admin']);
+    }
+
+    function isAuditorOnly() {
+      return isActiveTeamRole(['auditor']);
+    }
+
+    function isBenchTechOnly() {
+      return isActiveTeamRole(['bench_tech']);
+    }
+
+    function hasOrgGovernance() {
+      return exists(/databases/$(database)/documents/org_settings/governance);
+    }
+
+    function orgGovernanceData() {
+      return get(/databases/$(database)/documents/org_settings/governance).data;
+    }
+
+    function isImmutableRetentionActive() {
+      return hasOrgGovernance()
+        && orgGovernanceData().enforceImmutableReceipts == true;
+    }
+
+    function isAllowedByOrgPolicy() {
+      return isBootstrapAdmin()
+        || isActiveTeamRole(['admin', 'fleet_engineer', 'bench_tech', 'auditor'])
+        || !hasOrgGovernance()
+        || orgGovernanceData().allowedDomains.size() == 0
+        || (
+          authEmail().split('@').size() == 2
+          && authEmail().split('@')[1] in orgGovernanceData().allowedDomains
+        );
+    }
+
+    function canWriteFleetOperations() {
+      return isSignedIn()
+        && !isRevokedMember()
+        && !isAuditorOnly()
+        && isAllowedByOrgPolicy();
+    }
+
+    function canAuthorBlueprints() {
+      return isSignedIn()
+        && !isRevokedMember()
+        && !isAuditorOnly()
+        && !isBenchTechOnly()
+        && isAllowedByOrgPolicy();
+    }
+
+    function isSharedReader(data) {
+      return 'sharedWithEmails' in data
+        && data.sharedWithEmails is list
+        && authEmail() in data.sharedWithEmails;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidOptionalId(id) {
+      return id is string && (id == '' || (id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$')));
+    }
+
+    function isValidEmailKey(email) {
+      return email is string
+        && email.size() >= 3
+        && email.size() <= 160
+        && email.matches('^[a-z0-9._%+\\-]+@[a-z0-9.\\-]+\\.[a-z]{2,}$');
+    }
+
+    function isValidSha256(val) {
+      return val is string && val.size() == 64 && val.matches('^[a-f0-9]{64}$');
+    }
+
+    function isValidSha256OrEmpty(val) {
+      return val is string && (val == '' || (val.size() == 64 && val.matches('^[a-f0-9]{64}$')));
+    }
+
+    function isValidMd5OrEmpty(val) {
+      return val is string && (val == '' || (val.size() == 32 && val.matches('^[a-f0-9]{32}$')));
+    }
+
+    function isValidSharedWithEmails(data) {
+      return !('sharedWithEmails' in data)
+        || (
+          data.sharedWithEmails is list
+          && data.sharedWithEmails.size() <= 25
+          && (
+            data.sharedWithEmails.size() == 0
+            || (data.sharedWithEmails[0] is string && data.sharedWithEmails[0].size() >= 3 && data.sharedWithEmails[0].size() <= 160)
+          )
+        );
+    }
+
+    // =========================================================================
+    // Validation Blueprints
+    // =========================================================================
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'photoURL', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == request.auth.uid && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 160
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 512))
+        && data.role == 'engineer'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTeamMemberRecord(data) {
+      return data.keys().hasAll([
+          'email', 'displayName', 'role', 'status', 'workspaceId',
+          'addedBy', 'adminReaders', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'email', 'displayName', 'role', 'status', 'workspaceId',
+          'addedBy', 'adminReaders', 'createdAt', 'updatedAt'
+        ])
+        && isValidEmailKey(data.email)
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && data.role in ['admin', 'fleet_engineer', 'bench_tech', 'auditor']
+        && data.status in ['active', 'revoked']
+        && data.workspaceId is string && data.workspaceId.size() >= 1 && data.workspaceId.size() <= 64 && data.workspaceId.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.addedBy is string && data.addedBy.size() >= 1 && data.addedBy.size() <= 160
+        && data.adminReaders is list
+        && data.adminReaders.size() <= 15
+        && (data.adminReaders.size() == 0 || (data.adminReaders[0] is string && data.adminReaders[0].size() <= 160))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOrgGovernanceConfig(data) {
+      return data.keys().hasAll([
+          'id', 'organizationName', 'allowedDomains', 'enforceImmutableReceipts',
+          'sharedWorkspaceEnabled', 'defaultNewMemberRole', 'updatedBy',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'organizationName', 'allowedDomains', 'enforceImmutableReceipts',
+          'sharedWorkspaceEnabled', 'defaultNewMemberRole', 'updatedBy',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == 'governance'
+        && data.organizationName is string && data.organizationName.size() >= 1 && data.organizationName.size() <= 100
+        && data.allowedDomains is list
+        && data.allowedDomains.size() <= 10
+        && (data.allowedDomains.size() == 0 || (data.allowedDomains[0] is string && data.allowedDomains[0].size() >= 3 && data.allowedDomains[0].size() <= 100))
+        && data.enforceImmutableReceipts is bool
+        && data.sharedWorkspaceEnabled is bool
+        && data.defaultNewMemberRole in ['fleet_engineer', 'bench_tech', 'auditor']
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMasterLedgerRecord(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'caseNumber', 'imei', 'deviceModel', 'extractionFile',
+          'extractionType', 'expectedSha256', 'expectedMd5', 'expectedBytes',
+          'recordedAtIso', 'source', 'operator', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'caseNumber', 'imei', 'deviceModel', 'extractionFile',
+          'extractionType', 'expectedSha256', 'expectedMd5', 'expectedBytes',
+          'recordedAtIso', 'source', 'operator', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerUid is string && data.ownerUid == request.auth.uid && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.caseNumber is string && data.caseNumber.size() >= 1 && data.caseNumber.size() <= 80
+        && data.imei is string && data.imei.size() <= 32
+        && data.deviceModel is string && data.deviceModel.size() >= 1 && data.deviceModel.size() <= 120
+        && data.extractionFile is string && data.extractionFile.size() <= 180
+        && data.extractionType is string && data.extractionType.size() <= 100
+        && isValidSha256(data.expectedSha256)
+        && isValidMd5OrEmpty(data.expectedMd5)
+        && data.expectedBytes is number && data.expectedBytes >= 0 && data.expectedBytes <= 1099511627776
+        && data.recordedAtIso is string && data.recordedAtIso.size() >= 1 && data.recordedAtIso.size() <= 64
+        && data.source in ['live_acquisition', 'seeded_baseline', 'imported_ledger', 'examiner_enrolled']
+        && data.operator is string && data.operator.size() >= 1 && data.operator.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLmsProgress(data) {
+      return data.keys().hasAll([
+          'ownerUid', 'learnerName', 'learnerRole', 'badgeId',
+          'completedLessons', 'quizScores', 'notesByLesson', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerUid', 'learnerName', 'learnerRole', 'badgeId',
+          'completedLessons', 'quizScores', 'notesByLesson', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerUid is string && data.ownerUid == request.auth.uid && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.learnerName is string && data.learnerName.size() >= 1 && data.learnerName.size() <= 80
+        && data.learnerRole is string && data.learnerRole.size() >= 1 && data.learnerRole.size() <= 100
+        && data.badgeId is string && data.badgeId.size() >= 1 && data.badgeId.size() <= 40
+        && data.completedLessons is list
+        && data.completedLessons.size() <= 100
+        && (data.completedLessons.size() == 0 || (data.completedLessons[0] is string && data.completedLessons[0].size() <= 64))
+        && data.quizScores is map && data.quizScores.keys().size() <= 50
+        && data.notesByLesson is map && data.notesByLesson.keys().size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPostureAudit(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'auditedAtIso', 'deviceModel', 'executionMode',
+          'overallScore', 'categoryStatus', 'findings', 'remediationScript',
+          'reportSha256', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'auditedAtIso', 'deviceModel', 'executionMode',
+          'overallScore', 'categoryStatus', 'findings', 'remediationScript',
+          'reportSha256', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerUid is string && data.ownerUid == request.auth.uid && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.auditedAtIso is string && data.auditedAtIso.size() >= 1 && data.auditedAtIso.size() <= 64
+        && data.deviceModel is string && data.deviceModel.size() >= 1 && data.deviceModel.size() <= 120
+        && data.executionMode in ['LIVE_USB_SILICON', 'OFFLINE_BASELINE_AUDIT']
+        && data.overallScore is number && data.overallScore >= 0 && data.overallScore <= 100
+        && data.categoryStatus is map
+        && data.categoryStatus.keys().hasAll(['overlay', 'usb_physical', 'zero_click'])
+        && data.categoryStatus.keys().hasOnly(['overlay', 'usb_physical', 'zero_click'])
+        && data.categoryStatus.overlay in ['PASS', 'WARN', 'CRITICAL']
+        && data.categoryStatus.usb_physical in ['PASS', 'WARN', 'CRITICAL']
+        && data.categoryStatus.zero_click in ['PASS', 'WARN', 'CRITICAL']
+        && data.findings is list
+        && data.findings.size() <= 30
+        && (data.findings.size() == 0 || data.findings[0] is map)
+        && data.remediationScript is string && data.remediationScript.size() <= 4000
+        && isValidSha256(data.reportSha256)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSavedSqlQuery(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'name', 'sql', 'databaseFile', 'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'name', 'sql', 'databaseFile', 'createdAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerUid is string && data.ownerUid == request.auth.uid && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.sql is string && data.sql.size() >= 1 && data.sql.size() <= 4000
+        && data.databaseFile is string && data.databaseFile.size() <= 160
+        && data.createdAtIso is string && data.createdAtIso.size() >= 1 && data.createdAtIso.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEncryptedArchiveManifest(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'caseNumber', 'fileName', 'mimeType',
+          'plaintextSha256', 'plaintextBytes', 'ciphertextBytes',
+          'kdf', 'aad', 'createdAtUtc', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'caseNumber', 'fileName', 'mimeType',
+          'plaintextSha256', 'plaintextBytes', 'ciphertextBytes',
+          'kdf', 'aad', 'createdAtUtc', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerUid is string && data.ownerUid == request.auth.uid && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.caseNumber is string && data.caseNumber.size() >= 1 && data.caseNumber.size() <= 80
+        && data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 180
+        && data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 100
+        && isValidSha256(data.plaintextSha256)
+        && data.plaintextBytes is number && data.plaintextBytes >= 0 && data.plaintextBytes <= 1099511627776
+        && data.ciphertextBytes is number && data.ciphertextBytes >= 0 && data.ciphertextBytes <= 1099511627776
+        && data.kdf in ['PBKDF2-SHA256+HKDF-SHA256', 'HKDF-SHA256']
+        && data.aad is string && data.aad.size() >= 1 && data.aad.size() <= 240
+        && data.createdAtUtc is string && data.createdAtUtc.size() >= 1 && data.createdAtUtc.size() <= 64
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidWorkspaceComplianceRecord(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'recordType', 'title', 'referenceId',
+          'digestSha256', 'summary', 'recordedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'recordType', 'title', 'referenceId',
+          'digestSha256', 'summary', 'recordedAtIso', 'sharedWithEmails', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && (data.ownerUid == request.auth.uid || isAdmin())
+        && data.recordType in ['nist_erasure', 'qc_audit', 'outreach_receipt', 'webhook_event']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 140
+        && data.referenceId is string && data.referenceId.size() >= 1 && data.referenceId.size() <= 120
+        && isValidSha256(data.digestSha256)
+        && data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 400
+        && data.recordedAtIso is string && data.recordedAtIso.size() >= 1 && data.recordedAtIso.size() <= 64
+        && isValidSharedWithEmails(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFleetBatch(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'batchCode', 'siteName', 'oemProfileId',
+          'oemProfileName', 'targetCount', 'stagingMethod', 'status',
+          'notes', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'batchCode', 'siteName', 'oemProfileId',
+          'oemProfileName', 'targetCount', 'stagingMethod', 'status',
+          'notes', 'sharedWithEmails', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.batchCode is string && data.batchCode.size() >= 1 && data.batchCode.size() <= 64
+        && data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 120
+        && data.oemProfileId is string && data.oemProfileId.size() >= 1 && data.oemProfileId.size() <= 80
+        && data.oemProfileName is string && data.oemProfileName.size() >= 1 && data.oemProfileName.size() <= 120
+        && data.targetCount is number && data.targetCount >= 1 && data.targetCount <= 100000
+        && data.stagingMethod in ['six_tap_qr', 'webusb_adb', 'cloud_relay_adb', 'local_bridge_adb', 'zebra_stagenow', 'afw_code', 'zero_touch']
+        && data.status in ['active', 'completed', 'archived']
+        && data.notes is string && data.notes.size() <= 400
+        && isValidSharedWithEmails(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFleetDeviceRecord(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'batchId', 'batchCode', 'serialNumber', 'imei',
+          'deviceModel', 'manufacturer', 'oemProfileId', 'androidVersion',
+          'stagingMethod', 'status', 'technician', 'receiptId',
+          'receiptSha256', 'notes', 'stagedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'batchId', 'batchCode', 'serialNumber', 'imei',
+          'deviceModel', 'manufacturer', 'oemProfileId', 'androidVersion',
+          'stagingMethod', 'status', 'technician', 'receiptId',
+          'receiptSha256', 'notes', 'stagedAtIso', 'sharedWithEmails', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && isValidOptionalId(data.batchId)
+        && data.batchCode is string && data.batchCode.size() <= 64
+        && data.serialNumber is string && data.serialNumber.size() >= 1 && data.serialNumber.size() <= 80
+        && data.imei is string && data.imei.size() <= 32
+        && data.deviceModel is string && data.deviceModel.size() >= 1 && data.deviceModel.size() <= 120
+        && data.manufacturer is string && data.manufacturer.size() >= 1 && data.manufacturer.size() <= 80
+        && data.oemProfileId is string && data.oemProfileId.size() >= 1 && data.oemProfileId.size() <= 80
+        && data.androidVersion is string && data.androidVersion.size() <= 40
+        && data.stagingMethod in ['six_tap_qr', 'webusb_adb', 'cloud_relay_adb', 'local_bridge_adb', 'zebra_stagenow', 'afw_code', 'zero_touch']
+        && data.status in ['staged', 'verified', 'failed', 'quarantined']
+        && data.technician is string && data.technician.size() >= 1 && data.technician.size() <= 100
+        && data.receiptId is string && data.receiptId.size() <= 80
+        && isValidSha256OrEmpty(data.receiptSha256)
+        && data.notes is string && data.notes.size() <= 400
+        && data.stagedAtIso is string && data.stagedAtIso.size() >= 1 && data.stagedAtIso.size() <= 64
+        && isValidSharedWithEmails(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUemBlueprintRecord(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'name', 'fleetGroup', 'oemConfigVendor',
+          'status', 'version', 'blueprint', 'freestyleSteps',
+          'canaryStages', 'updatedBy', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'name', 'fleetGroup', 'oemConfigVendor',
+          'status', 'version', 'blueprint', 'freestyleSteps',
+          'canaryStages', 'updatedBy', 'sharedWithEmails', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.fleetGroup is string && data.fleetGroup.size() >= 1 && data.fleetGroup.size() <= 100
+        && data.oemConfigVendor in ['zebra', 'samsung_ksp', 'honeywell', 'datalogic']
+        && data.status in ['draft', 'published', 'archived']
+        && data.version is number && data.version >= 1 && data.version <= 1000
+        && data.blueprint is map && data.blueprint.keys().size() <= 50
+        && data.freestyleSteps is list
+        && data.freestyleSteps.size() <= 30
+        && (data.freestyleSteps.size() == 0 || data.freestyleSteps[0] is map)
+        && data.canaryStages is list
+        && data.canaryStages.size() <= 10
+        && (data.canaryStages.size() == 0 || data.canaryStages[0] is map)
+        && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 100
+        && isValidSharedWithEmails(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAmapiEnterpriseRecord(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'enterpriseName', 'displayName', 'projectId',
+          'primaryPolicyId', 'policies', 'customDpcTag', 'customDpcPackage',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'enterpriseName', 'displayName', 'projectId',
+          'primaryPolicyId', 'policies', 'customDpcTag', 'customDpcPackage',
+          'sharedWithEmails', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.enterpriseName is string
+        && data.enterpriseName.size() >= 14
+        && data.enterpriseName.size() <= 96
+        && data.enterpriseName.matches('^enterprises/[a-zA-Z0-9_\\-]{3,80}$')
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.projectId is string && data.projectId.size() >= 1 && data.projectId.size() <= 128
+        && data.primaryPolicyId is string && data.primaryPolicyId.size() >= 1 && data.primaryPolicyId.size() <= 80
+        && data.policies is list
+        && data.policies.size() <= 25
+        && (data.policies.size() == 0 || data.policies[0] is map)
+        && data.customDpcTag is string && data.customDpcTag.size() <= 40
+        && data.customDpcPackage is string && data.customDpcPackage.size() <= 140
+        && isValidSharedWithEmails(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMdmActivationCodeDoc(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'activationCode', 'afwCode', 'platform', 'label',
+          'siteOrFleet', 'enterpriseName', 'policyName', 'dpcPackage', 'dpcComponent',
+          'downloadUrl', 'signatureChecksum', 'enrollmentServerUrl', 'groupId',
+          'wifiSsid', 'targetSerialOrImei', 'maxUses', 'usedCount', 'status',
+          'createdAtIso', 'expiresAtIso', 'createdBy', 'signatureHex',
+          'customPresettings', 'deployments', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'activationCode', 'afwCode', 'platform', 'label',
+          'siteOrFleet', 'enterpriseName', 'policyName', 'dpcPackage', 'dpcComponent',
+          'downloadUrl', 'signatureChecksum', 'enrollmentServerUrl', 'groupId',
+          'wifiSsid', 'targetSerialOrImei', 'maxUses', 'usedCount', 'status',
+          'createdAtIso', 'expiresAtIso', 'createdBy', 'signatureHex',
+          'customPresettings', 'carrierPreset', 'deployments', 'sharedWithEmails',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.activationCode is string && data.activationCode.size() >= 1 && data.activationCode.size() <= 160
+        && data.afwCode is string && data.afwCode.size() >= 1 && data.afwCode.size() <= 64
+        && data.platform in ['intune', 'android_amapi', 'soti', 'workspace_one', 'esper', 'samsung_kme', 'apple_abm_mdm', 'custom_dpc']
+        && data.label is string && data.label.size() >= 1 && data.label.size() <= 120
+        && data.siteOrFleet is string && data.siteOrFleet.size() >= 1 && data.siteOrFleet.size() <= 100
+        && data.enterpriseName is string && data.enterpriseName.size() <= 96
+        && data.policyName is string && data.policyName.size() <= 160
+        && data.dpcPackage is string && data.dpcPackage.size() <= 140
+        && data.dpcComponent is string && data.dpcComponent.size() <= 200
+        && data.downloadUrl is string && data.downloadUrl.size() <= 320
+        && data.signatureChecksum is string && data.signatureChecksum.size() <= 128
+        && data.enrollmentServerUrl is string && data.enrollmentServerUrl.size() <= 320
+        && data.groupId is string && data.groupId.size() <= 80
+        && data.wifiSsid is string && data.wifiSsid.size() <= 64
+        && data.targetSerialOrImei is string && data.targetSerialOrImei.size() <= 80
+        && data.maxUses is number && data.maxUses >= 1 && data.maxUses <= 10000
+        && data.usedCount is number && data.usedCount >= 0 && data.usedCount <= 10000
+        && data.status in ['active', 'deployed', 'expired', 'revoked']
+        && data.createdAtIso is string && data.createdAtIso.size() >= 1 && data.createdAtIso.size() <= 64
+        && data.expiresAtIso is string && data.expiresAtIso.size() >= 1 && data.expiresAtIso.size() <= 64
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 100
+        && data.signatureHex is string && data.signatureHex.size() <= 128
+        && data.customPresettings is map && data.customPresettings.keys().size() <= 15
+        && (!('carrierPreset' in data) || (data.carrierPreset is map && data.carrierPreset.keys().size() <= 15))
+        && data.deployments is list
+        && data.deployments.size() <= 40
+        && (data.deployments.size() == 0 || data.deployments[0] is map)
+      && isValidSharedWithEmails(data)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidStagingPlaybook(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'name', 'description', 'targetPlatform',
+          'category', 'steps', 'createdBy', 'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'name', 'description', 'targetPlatform',
+          'category', 'steps', 'sharedWithEmails', 'createdBy',
+          'updatedAtIso', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.description is string && data.description.size() <= 300
+        && data.targetPlatform in ['android', 'ios', 'any']
+        && data.category in ['warehouse_staging', 'it_mdm', 'bench_repair', 'forensic_wipe', 'custom']
+        && data.steps is list
+        && data.steps.size() >= 1
+        && data.steps.size() <= 20
+        && data.steps[0] is map
+        && data.createdBy is string && data.createdBy.size() >= 1 && data.createdBy.size() <= 100
+        && data.updatedAtIso is string && data.updatedAtIso.size() >= 1 && data.updatedAtIso.size() <= 64
+        && isValidSharedWithEmails(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSignedComplianceCertificate(data) {
+      return data.keys().hasAll([
+          'certificateId', 'ownerUid', 'issuedAtIso', 'kid', 'sha256DigestHex',
+          'signatureBase64Url', 'organization', 'technician', 'deviceOem',
+          'deviceModel', 'serialOrImei', 'platform', 'wipeStandard', 'wipeResult',
+          'qcChecksPassed', 'ownerConsentAttested', 'complianceScope',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'certificateId', 'ownerUid', 'issuedAtIso', 'kid', 'sha256DigestHex',
+          'signatureBase64Url', 'organization', 'technician', 'deviceOem',
+          'deviceModel', 'serialOrImei', 'platform', 'wipeStandard', 'wipeResult',
+          'qcChecksPassed', 'ownerConsentAttested', 'complianceScope',
+          'sharedWithEmails', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.certificateId)
+        && data.certificateId.size() <= 64
+        && isValidId(data.ownerUid)
+        && (data.ownerUid == request.auth.uid || isAdmin())
+        && data.issuedAtIso is string && data.issuedAtIso.size() >= 1 && data.issuedAtIso.size() <= 64
+        && data.kid is string && data.kid.size() >= 1 && data.kid.size() <= 64
+        && isValidSha256(data.sha256DigestHex)
+        && data.signatureBase64Url is string && data.signatureBase64Url.size() >= 16 && data.signatureBase64Url.size() <= 512
+        && data.organization is string && data.organization.size() >= 1 && data.organization.size() <= 100
+        && data.technician is string && data.technician.size() >= 1 && data.technician.size() <= 80
+        && data.deviceOem is string && data.deviceOem.size() >= 1 && data.deviceOem.size() <= 60
+        && data.deviceModel is string && data.deviceModel.size() >= 1 && data.deviceModel.size() <= 80
+        && data.serialOrImei is string && data.serialOrImei.size() >= 1 && data.serialOrImei.size() <= 80
+        && data.platform in ['android', 'ios']
+        && data.wipeStandard is string && data.wipeStandard.size() >= 1 && data.wipeStandard.size() <= 100
+        && data.wipeResult in ['PASS', 'VERIFIED_READY']
+        && data.qcChecksPassed is list
+        && data.qcChecksPassed.size() <= 24
+        && (data.qcChecksPassed.size() == 0 || (data.qcChecksPassed[0] is string && data.qcChecksPassed[0].size() <= 80))
+        && data.ownerConsentAttested == true
+        && data.complianceScope is string && data.complianceScope.size() >= 1 && data.complianceScope.size() <= 320
+        && isValidSharedWithEmails(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBenchQaRun(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'deviceKey', 'oem', 'model', 'transport',
+          'signedOffBy', 'signedOffAtIso', 'passedChecks', 'notes',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'deviceKey', 'oem', 'model', 'transport',
+          'signedOffBy', 'signedOffAtIso', 'passedChecks', 'notes',
+          'sharedWithEmails', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && (data.ownerUid == request.auth.uid || isAdmin())
+        && data.deviceKey is string && data.deviceKey.size() >= 1 && data.deviceKey.size() <= 120
+        && data.oem is string && data.oem.size() >= 1 && data.oem.size() <= 60
+        && data.model is string && data.model.size() >= 1 && data.model.size() <= 100
+        && data.transport is string && data.transport.size() >= 1 && data.transport.size() <= 80
+        && data.signedOffBy is string && data.signedOffBy.size() >= 1 && data.signedOffBy.size() <= 120
+        && data.signedOffAtIso is string && data.signedOffAtIso.size() >= 1 && data.signedOffAtIso.size() <= 64
+        && data.passedChecks is list
+        && data.passedChecks.size() <= 24
+        && (data.passedChecks.size() == 0 || (data.passedChecks[0] is string && data.passedChecks[0].size() <= 80))
+        && data.notes is string && data.notes.size() <= 400
+        && isValidSharedWithEmails(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules (All 17 Collections)
+    // =========================================================================
+
+    // 1. User Profiles (Strict PII Isolation: owner read/write only)
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().role == existing().role
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['email', 'displayName', 'photoURL', 'updatedAt'])
+        );
+      allow delete: if false;
+    }
+
+    // 2. Known-Good Forensic Acquisition Master Hash Ledger
+    match /master_ledger_records/{recordId} {
+      allow get: if isSignedIn() && isValidId(recordId) && existing().ownerUid == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(recordId)
+        && isValidMasterLedgerRecord(incoming())
+        && incoming().id == recordId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(recordId)
+        && existing().ownerUid == request.auth.uid
+        && isValidMasterLedgerRecord(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().expectedSha256 == existing().expectedSha256
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'caseNumber', 'deviceModel', 'extractionFile', 'operator', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn() && isValidId(recordId) && existing().ownerUid == request.auth.uid;
+    }
+
+    // 3. LMS Curriculum Progress & Quiz Assessments (Keyed by userId)
+    match /lms_progress/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidLmsProgress(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isSignedIn()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidLmsProgress(incoming())
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['learnerName', 'learnerRole', 'badgeId', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['completedLessons', 'quizScores', 'notesByLesson', 'updatedAt'])
+          || incoming().diff(existing()).affectedKeys().hasOnly(['learnerName', 'learnerRole', 'badgeId', 'completedLessons', 'quizScores', 'notesByLesson', 'updatedAt'])
+        );
+      allow delete: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+    }
+
+    // 4. Mobile Threat Posture Audits
+    match /posture_audits/{auditId} {
+      allow get: if isSignedIn() && isValidId(auditId) && existing().ownerUid == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(auditId)
+        && isValidPostureAudit(incoming())
+        && incoming().id == auditId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(auditId) && existing().ownerUid == request.auth.uid;
+    }
+
+    // 5. Examiner Saved Forensic SQL Queries
+    match /saved_sql_queries/{queryId} {
+      allow get: if isSignedIn() && isValidId(queryId) && existing().ownerUid == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(queryId)
+        && isValidSavedSqlQuery(incoming())
+        && incoming().id == queryId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(queryId) && existing().ownerUid == request.auth.uid;
+    }
+
+    // 6. Sealed AES-256-GCM Archive Chain-of-Custody Manifests
+    match /encrypted_archive_manifests/{manifestId} {
+      allow get: if isSignedIn() && isValidId(manifestId) && existing().ownerUid == request.auth.uid;
+      allow list: if isSignedIn() && resource.data.ownerUid == request.auth.uid;
+      allow create: if isSignedIn()
+        && isValidId(manifestId)
+        && isValidEncryptedArchiveManifest(incoming())
+        && incoming().id == manifestId
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if false;
+      allow delete: if isSignedIn() && isValidId(manifestId) && existing().ownerUid == request.auth.uid;
+    }
+
+    // 7. Workspace Compliance & Relay Receipts (Immutable Compliance Retention)
+    match /workspace_records/{recordId} {
+      allow get: if isSignedIn()
+        && isValidId(recordId)
+        && !isRevokedMember()
+        && (existing().ownerUid == request.auth.uid || isAdmin() || (isSharedReader(existing()) && isAllowedByOrgPolicy()));
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid
+        || isBootstrapAdmin()
+        || isSharedReader(resource.data)
+      );
+      allow create: if isSignedIn()
+        && isValidId(recordId)
+        && isValidWorkspaceComplianceRecord(incoming())
+        && incoming().id == recordId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && canWriteFleetOperations();
+      allow update: if false;
+      allow delete: if isSignedIn()
+        && isValidId(recordId)
+        && !isRevokedMember()
+        && (
+          isAdmin()
+          || (
+            existing().ownerUid == request.auth.uid
+            && !isAuditorOnly()
+            && !isBenchTechOnly()
+            && !isImmutableRetentionActive()
+          )
+        );
+    }
+
+    // 8. Cloud Fleet Pallet & Warehouse Staging Batches (Shared Team Workspace + RBAC)
+    match /fleet_batches/{batchId} {
+      allow get: if isSignedIn()
+        && isValidId(batchId)
+        && !isRevokedMember()
+        && (existing().ownerUid == request.auth.uid || isAdmin() || (isSharedReader(existing()) && isAllowedByOrgPolicy()));
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid
+        || isBootstrapAdmin()
+        || isSharedReader(resource.data)
+      );
+      allow create: if isSignedIn()
+        && isValidId(batchId)
+        && isValidFleetBatch(incoming())
+        && incoming().id == batchId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && canWriteFleetOperations();
+      allow update: if isSignedIn()
+        && isValidId(batchId)
+        && isValidFleetBatch(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            canWriteFleetOperations()
+            && existing().status != 'archived'
+            && (
+              (
+                existing().ownerUid == request.auth.uid
+                && (
+                  incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+                  || incoming().diff(existing()).affectedKeys().hasOnly(['sharedWithEmails', 'updatedAt'])
+                  || incoming().diff(existing()).affectedKeys().hasOnly(['siteName', 'targetCount', 'notes', 'status', 'updatedAt'])
+                )
+              )
+              || (
+                isSharedReader(existing())
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])
+              )
+            )
+          )
+        );
+      allow delete: if isSignedIn()
+        && isValidId(batchId)
+        && !isRevokedMember()
+        && (
+          isAdmin()
+          || (
+            existing().ownerUid == request.auth.uid
+            && !isAuditorOnly()
+            && !isBenchTechOnly()
+            && existing().status != 'archived'
+            && !isImmutableRetentionActive()
+          )
+        );
+    }
+
+    // 9. Cloud Fleet Staged Device Inventory & Signed Receipt Ledger
+    match /fleet_devices/{deviceId} {
+      allow get: if isSignedIn()
+        && isValidId(deviceId)
+        && !isRevokedMember()
+        && (existing().ownerUid == request.auth.uid || isAdmin() || (isSharedReader(existing()) && isAllowedByOrgPolicy()));
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid
+        || isBootstrapAdmin()
+        || isSharedReader(resource.data)
+      );
+      allow create: if isSignedIn()
+        && isValidId(deviceId)
+        && isValidFleetDeviceRecord(incoming())
+        && incoming().id == deviceId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && canWriteFleetOperations()
+        && (
+          incoming().batchId == ''
+          || (
+            exists(/databases/$(database)/documents/fleet_batches/$(incoming().batchId))
+            && (
+              get(/databases/$(database)/documents/fleet_batches/$(incoming().batchId)).data.ownerUid == request.auth.uid
+              || isAdmin()
+              || isSharedReader(get(/databases/$(database)/documents/fleet_batches/$(incoming().batchId)).data)
+            )
+          )
+        );
+      allow update: if isSignedIn()
+        && isValidId(deviceId)
+        && isValidFleetDeviceRecord(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            canWriteFleetOperations()
+            && existing().status != 'verified'
+            && (
+              (
+                existing().ownerUid == request.auth.uid
+                && (
+                  incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])
+                  || incoming().diff(existing()).affectedKeys().hasOnly(['sharedWithEmails', 'updatedAt'])
+                  || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'receiptId', 'receiptSha256', 'notes', 'updatedAt'])
+                  || incoming().diff(existing()).affectedKeys().hasOnly(['imei', 'androidVersion', 'technician', 'notes', 'status', 'updatedAt'])
+                )
+              )
+              || (
+                isSharedReader(existing())
+                && (
+                  incoming().diff(existing()).affectedKeys().hasOnly(['status', 'notes', 'updatedAt'])
+                  || incoming().diff(existing()).affectedKeys().hasOnly(['status', 'receiptId', 'receiptSha256', 'notes', 'updatedAt'])
+                )
+              )
+            )
+          )
+        );
+      allow delete: if isSignedIn()
+        && isValidId(deviceId)
+        && !isRevokedMember()
+        && (
+          isAdmin()
+          || (
+            existing().ownerUid == request.auth.uid
+            && !isAuditorOnly()
+            && existing().status != 'verified'
+            && existing().receiptSha256 == ''
+            && !isImmutableRetentionActive()
+          )
+        );
+    }
+
+    // 10. Cloud-Persisted Enterprise UEM Blueprints (Role-Gated Authoring + Shared Read)
+    match /uem_blueprints/{blueprintId} {
+      allow get: if isSignedIn()
+        && isValidId(blueprintId)
+        && !isRevokedMember()
+        && (existing().ownerUid == request.auth.uid || isAdmin() || (isSharedReader(existing()) && isAllowedByOrgPolicy()));
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid
+        || isBootstrapAdmin()
+        || isSharedReader(resource.data)
+      );
+      allow create: if isSignedIn()
+        && isValidId(blueprintId)
+        && isValidUemBlueprintRecord(incoming())
+        && incoming().id == blueprintId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().version == 1
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && canAuthorBlueprints();
+      allow update: if isSignedIn()
+        && isValidId(blueprintId)
+        && isValidUemBlueprintRecord(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            canAuthorBlueprints()
+            && existing().status != 'archived'
+            && (existing().ownerUid == request.auth.uid || (isSharedReader(existing()) && isActiveTeamRole(['fleet_engineer'])))
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedBy', 'updatedAt'])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['sharedWithEmails', 'updatedBy', 'updatedAt'])
+              || (
+                incoming().version == existing().version + 1
+                && incoming().diff(existing()).affectedKeys().hasOnly([
+                  'name', 'fleetGroup', 'oemConfigVendor', 'status', 'version',
+                  'blueprint', 'freestyleSteps', 'canaryStages', 'updatedBy', 'updatedAt'
+                ])
+              )
+            )
+          )
+        );
+      allow delete: if isSignedIn()
+        && isValidId(blueprintId)
+        && !isRevokedMember()
+        && (
+          isAdmin()
+          || (
+            existing().ownerUid == request.auth.uid
+            && canAuthorBlueprints()
+            && existing().status != 'archived'
+            && !isImmutableRetentionActive()
+          )
+        );
+    }
+
+    // 11. Team Members & Delegated Admin RBAC Roster
+    match /team_members/{memberEmail} {
+      allow get: if isSignedIn()
+        && isValidEmailKey(memberEmail)
+        && (authEmail() == memberEmail || isAdmin());
+      allow list: if isSignedIn() && (
+        isBootstrapAdmin()
+        || resource.data.email == authEmail()
+        || authEmail() in resource.data.adminReaders
+      );
+      allow create: if isSignedIn()
+        && isValidEmailKey(memberEmail)
+        && isValidTeamMemberRecord(incoming())
+        && incoming().email == memberEmail
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn()
+        && isValidEmailKey(memberEmail)
+        && isValidTeamMemberRecord(incoming())
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'role', 'status', 'workspaceId', 'addedBy', 'adminReaders', 'updatedAt'
+        ]);
+      allow delete: if isSignedIn()
+        && isValidEmailKey(memberEmail)
+        && isAdmin();
+    }
+
+    // 12. Organization Governance Policy (Domain Allowlist, Shared Mode, Immutable Retention)
+    match /org_settings/{settingId} {
+      allow get: if isSignedIn() && settingId == 'governance';
+      allow list: if false;
+      allow create: if isSignedIn()
+        && settingId == 'governance'
+        && isValidOrgGovernanceConfig(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && isAdmin();
+      allow update: if isSignedIn()
+        && settingId == 'governance'
+        && isValidOrgGovernanceConfig(incoming())
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'organizationName', 'allowedDomains', 'enforceImmutableReceipts',
+          'sharedWorkspaceEnabled', 'defaultNewMemberRole', 'updatedBy', 'updatedAt'
+        ]);
+      allow delete: if false;
+    }
+
+    // 13. Cloud-Persisted Google AMAPI Enterprises & Reusable Policies
+    match /amapi_enterprises/{enterpriseDocId} {
+      allow get: if isSignedIn()
+        && isValidId(enterpriseDocId)
+        && !isRevokedMember()
+        && (existing().ownerUid == request.auth.uid || isAdmin() || (isSharedReader(existing()) && isAllowedByOrgPolicy()));
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid
+        || isBootstrapAdmin()
+        || isSharedReader(resource.data)
+      );
+      allow create: if isSignedIn()
+        && isValidId(enterpriseDocId)
+        && isValidAmapiEnterpriseRecord(incoming())
+        && incoming().id == enterpriseDocId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && canAuthorBlueprints();
+      allow update: if isSignedIn()
+        && isValidId(enterpriseDocId)
+        && isValidAmapiEnterpriseRecord(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            canAuthorBlueprints()
+            && (existing().ownerUid == request.auth.uid || (isSharedReader(existing()) && isActiveTeamRole(['fleet_engineer'])))
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'displayName', 'primaryPolicyId', 'policies', 'customDpcTag', 'customDpcPackage', 'updatedAt'
+              ])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['sharedWithEmails', 'updatedAt'])
+            )
+          )
+        );
+      allow delete: if isSignedIn()
+        && isValidId(enterpriseDocId)
+        && !isRevokedMember()
+        && (
+          isAdmin()
+          || (
+            existing().ownerUid == request.auth.uid
+            && canAuthorBlueprints()
+            && !isImmutableRetentionActive()
+          )
+        );
+    }
+
+    // 14. Cloud-Persisted MDM Activation Codes & Live afw#setup Enrollment Ledgers
+    match /mdm_activation_codes/{codeId} {
+      allow get: if isSignedIn()
+        && isValidId(codeId)
+        && !isRevokedMember()
+        && (existing().ownerUid == request.auth.uid || isAdmin() || (isSharedReader(existing()) && isAllowedByOrgPolicy()));
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid
+        || isBootstrapAdmin()
+        || isSharedReader(resource.data)
+      );
+      allow create: if isSignedIn()
+        && isValidId(codeId)
+        && isValidMdmActivationCodeDoc(incoming())
+        && incoming().id == codeId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && canWriteFleetOperations();
+      allow update: if isSignedIn()
+        && isValidId(codeId)
+        && isValidMdmActivationCodeDoc(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            canWriteFleetOperations()
+            && existing().status != 'revoked'
+            && (
+              (
+                existing().ownerUid == request.auth.uid
+                && (
+                  incoming().diff(existing()).affectedKeys().hasOnly(['status', 'usedCount', 'deployments', 'updatedAt'])
+                  || incoming().diff(existing()).affectedKeys().hasOnly(['sharedWithEmails', 'updatedAt'])
+                )
+              )
+              || (
+                isSharedReader(existing())
+                && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'usedCount', 'deployments', 'updatedAt'])
+              )
+            )
+          )
+        );
+      allow delete: if isSignedIn()
+        && isValidId(codeId)
+        && !isRevokedMember()
+        && (
+          isAdmin()
+          || (
+            existing().ownerUid == request.auth.uid
+            && !isAuditorOnly()
+            && !isBenchTechOnly()
+            && existing().status != 'revoked'
+            && !isImmutableRetentionActive()
+          )
+        );
+    }
+
+    // 15. Multi-Step Staging Playbooks (Firestore Sync + Team Sharing)
+    match /staging_playbooks/{playbookId} {
+      allow get: if isSignedIn()
+        && isValidId(playbookId)
+        && !isRevokedMember()
+        && (existing().ownerUid == request.auth.uid || isAdmin() || (isSharedReader(existing()) && isAllowedByOrgPolicy()));
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid
+        || isBootstrapAdmin()
+        || isSharedReader(resource.data)
+      );
+      allow create: if isSignedIn()
+        && isValidId(playbookId)
+        && isValidStagingPlaybook(incoming())
+        && incoming().id == playbookId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && canWriteFleetOperations();
+      allow update: if isSignedIn()
+        && isValidId(playbookId)
+        && isValidStagingPlaybook(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin()
+          || (
+            canWriteFleetOperations()
+            && (existing().ownerUid == request.auth.uid || (isSharedReader(existing()) && isActiveTeamRole(['fleet_engineer'])))
+            && (
+              incoming().diff(existing()).affectedKeys().hasOnly([
+                'name', 'description', 'targetPlatform', 'category', 'steps', 'updatedAtIso', 'updatedAt'
+              ])
+              || incoming().diff(existing()).affectedKeys().hasOnly(['sharedWithEmails', 'updatedAt'])
+            )
+          )
+        );
+      allow delete: if isSignedIn()
+        && isValidId(playbookId)
+        && !isRevokedMember()
+        && (
+          isAdmin()
+          || (
+            existing().ownerUid == request.auth.uid
+            && canWriteFleetOperations()
+            && !isImmutableRetentionActive()
+          )
+        );
+    }
+
+    // 16. Immutable ECDSA-Signed Compliance Certificates (Wipe & QC PDF Audit Trail)
+    match /signed_certificates/{certificateId} {
+      allow get: if isSignedIn()
+        && isValidId(certificateId)
+        && !isRevokedMember()
+        && (existing().ownerUid == request.auth.uid || isAdmin() || (isSharedReader(existing()) && isAllowedByOrgPolicy()));
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid
+        || isBootstrapAdmin()
+        || isSharedReader(resource.data)
+      );
+      allow create: if isSignedIn()
+        && isValidId(certificateId)
+        && isValidSignedComplianceCertificate(incoming())
+        && incoming().certificateId == certificateId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && canWriteFleetOperations();
+      allow update: if false;
+      allow delete: if isSignedIn()
+        && isValidId(certificateId)
+        && !isRevokedMember()
+        && isAdmin();
+    }
+
+    // 17. Real-Device Hardware Bench QA Verification Runs
+    match /bench_qa_runs/{runId} {
+      allow get: if isSignedIn()
+        && isValidId(runId)
+        && !isRevokedMember()
+        && (existing().ownerUid == request.auth.uid || isAdmin() || (isSharedReader(existing()) && isAllowedByOrgPolicy()));
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid
+        || isBootstrapAdmin()
+        || isSharedReader(resource.data)
+      );
+      allow create: if isSignedIn()
+        && isValidId(runId)
+        && isValidBenchQaRun(incoming())
+        && incoming().id == runId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && canWriteFleetOperations();
+      allow update: if false;
+      allow delete: if isSignedIn()
+        && isValidId(runId)
+        && !isRevokedMember()
+        && (
+          isAdmin()
+          || (
+            existing().ownerUid == request.auth.uid
+            && !isAuditorOnly()
+            && !isImmutableRetentionActive()
+          )
+        );
+    }
+  }
+}
