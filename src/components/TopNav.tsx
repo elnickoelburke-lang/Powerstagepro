@@ -123,6 +123,7 @@ export type TabKey =
   | 'custom-launcher'
   | 'job-workflows'
   | 'mdm-studio'
+  | 'shop-intake'
   | 'all-features';
 
 export interface SubTabDefinition {
@@ -809,7 +810,7 @@ export const TopNav: React.FC<TopNavProps> = ({
 }) => {
   const currentOverlayLabel = hasActiveOverlay
     ? activeTab === 'all-features'
-      ? 'All Features Menu'
+      ? 'All Tools'
       : WORKSPACE_GROUPS.flatMap((g) => g.subGroups.flatMap((sg) => sg.tools)).find(
           (t) => t.id === activeTab
         )?.label || 'Feature Window'
@@ -891,6 +892,28 @@ export const TopNav: React.FC<TopNavProps> = ({
             </button>
             <button
               type="button"
+              onClick={() => onTabChange('all-features')}
+              className={`hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeTab === 'all-features'
+                  ? 'text-blue-600 dark:text-blue-400 font-semibold'
+                  : 'hover:text-slate-900 dark:hover:text-slate-100'
+              }`}
+            >
+              All Tools
+            </button>
+            <button
+              type="button"
+              onClick={() => onTabChange('shop-intake')}
+              className={`hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                activeTab === 'shop-intake'
+                  ? 'text-blue-600 dark:text-blue-400 font-semibold'
+                  : 'hover:text-slate-900 dark:hover:text-slate-100'
+              }`}
+            >
+              Shop Intake
+            </button>
+            <button
+              type="button"
               onClick={() => onTabChange('staging')}
               className={`hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === 'staging'
@@ -958,16 +981,19 @@ export const TopNav: React.FC<TopNavProps> = ({
                 if (onOpenToolDrawer) {
                   onOpenToolDrawer();
                 } else {
-                  onOpenCommandBus?.();
+                  onTabChange('all-features');
                 }
               }}
-              aria-label="Search all features in unified hub"
-              className="h-8 px-3 rounded-lg bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-950 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
-              title="Search all polymerized stations and actions (⌘K)"
+              aria-label="Open All Tools directory"
+              className={`h-8 px-3 rounded-lg text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
+                activeTab === 'all-features'
+                  ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                  : 'bg-slate-900 dark:bg-slate-100 hover:bg-slate-800 dark:hover:bg-white text-white dark:text-slate-950'
+              }`}
+              title="Open All Tools directory — every workbench and utility in one place"
             >
               <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden min-[440px]:inline">All Tools</span>
-              <kbd className="hidden sm:inline font-mono text-[10px] opacity-75">⌘K</kbd>
             </button>
           )}
         </div>

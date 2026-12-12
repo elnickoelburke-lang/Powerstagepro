@@ -31,9 +31,55 @@ export interface SwitchboardPeerSnapshot {
   localIpHint?: string;
 }
 
+export interface LiveFleetStationSnapshot {
+  stationId: string;
+  peerId: string;
+  stationName: string;
+  technician: string;
+  activeProfile: string;
+  usbEndpoints: number;
+  unitsToday: number;
+  status: 'active' | 'idle' | 'warning';
+  transports: string[];
+  lastHeartbeatIso: string;
+}
+
+export interface LiveFleetEventRecord {
+  id: string;
+  timestampIso: string;
+  eventType:
+    | 'certificate.signed'
+    | 'staging.completed'
+    | 'safety.gate'
+    | 'recovery.triggered'
+    | 'fleet.station_online'
+    | 'fleet.telemetry';
+  severity: 'info' | 'warn' | 'critical';
+  stationName: string;
+  summary: string;
+  targetDevice?: string;
+}
+
+export interface FleetHubHandle {
+  getStats: () => {
+    activeRooms: number;
+    activePeers: number;
+    persistedRooms: number;
+    fleetStations: number;
+    fleetSubscribers: number;
+  };
+  getFleetSnapshot: () => {
+    stations: LiveFleetStationSnapshot[];
+    events: LiveFleetEventRecord[];
+  };
+  broadcastFleetEvent: (input: Omit<LiveFleetEventRecord, 'id' | 'timestampIso'>) => LiveFleetEventRecord;
+}
+
 interface ConnectedWsPeer extends SwitchboardPeerSnapshot {
   socket: Duplex;
   room: string;
+  fleetSubscribed: boolean;
+  fleetStationId?: string;
   rxBuffer: Buffer;
   closed: boolean;
 }
@@ -85,14 +131,61 @@ function sanitizeRole(raw: unknown): SwitchboardPeerRole {
   return 'browser_console';
 }
 
-export function attachWsSwitchboard(server: HttpServer): {
-  getStats: () => { activeRooms: number; activePeers: number; persistedRooms: number };
-} {
+export function attachWsSwitchboard(server: HttpServer): FleetHubHandle {
   const rooms = new Map<string, Map<string, ConnectedWsPeer>>();
+  const fleetSubscribers = new Set<ConnectedWsPeer>();
+  const fleetStations = new Map<string, LiveFleetStationSnapshot>();
+  const fleetEvents: LiveFleetEventRecord[] = [];
+  const MAX_FLEET_STATIONS = 64;
+  const MAX_FLEET_EVENTS = 60;
+
   const persistedRooms = readDurableJson<Record<string, PersistedSwitchboardRoomRecord>>(
     DURABLE_FILES.SWITCHBOARD_ROOMS,
     {}
   );
+
+  const broadcastFleet = (message: unknown): void => {
+    for (const sub of fleetSubscribers) {
+      sendText(sub.socket, message);
+    }
+  };
+
+  const broadcastFleetEvent = (
+    input: Omit<LiveFleetEventRecord, 'id' | 'timestampIso'>
+  ): LiveFleetEventRecord => {
+    const allowedTypes = new Set<LiveFleetEventRecord['eventType']>([
+      'certificate.signed',
+      'staging.completed',
+      'safety.gate',
+      'recovery.triggered',
+      'fleet.station_online',
+      'fleet.telemetry',
+    ]);
+    const evt: LiveFleetEventRecord = {
+      id: `fev_${crypto.randomBytes(5).toString('hex')}`,
+      timestampIso: new Date().toISOString(),
+      eventType: allowedTypes.has(input.eventType) ? input.eventType : 'fleet.telemetry',
+      severity:
+        input.severity === 'critical' || input.severity === 'warn' ? input.severity : 'info',
+      stationName: String(input.stationName || 'PowerStage Server').trim().slice(0, 80),
+      summary: String(input.summary || '').trim().slice(0, 260),
+      targetDevice: input.targetDevice ? String(input.targetDevice).trim().slice(0, 100) : undefined,
+    };
+    fleetEvents.unshift(evt);
+    if (fleetEvents.length > MAX_FLEET_EVENTS) {
+      fleetEvents.length = MAX_FLEET_EVENTS;
+    }
+    broadcastFleet({
+      type: 'fleet:event',
+      event: evt,
+    });
+    return evt;
+  };
+
+  const getFleetSnapshot = () => ({
+    stations: Array.from(fleetStations.values()),
+    events: fleetEvents.slice(0, MAX_FLEET_EVENTS),
+  });
 
   const syncPersistedRoom = (roomCode: string) => {
     const map = rooms.get(roomCode);
@@ -165,6 +258,18 @@ export function attachWsSwitchboard(server: HttpServer): {
         syncPersistedRoom(peer.room);
       }
     }
+    if (peer.fleetSubscribed) {
+      fleetSubscribers.delete(peer);
+    }
+    if (peer.fleetStationId && fleetStations.has(peer.fleetStationId)) {
+      const removedId = peer.fleetStationId;
+      fleetStations.delete(removedId);
+      broadcastFleet({
+        type: 'fleet:station_removed',
+        stationId: removedId,
+        stations: Array.from(fleetStations.values()),
+      });
+    }
     try {
       if (!peer.socket.destroyed) peer.socket.destroy();
     } catch {
@@ -185,6 +290,80 @@ export function attachWsSwitchboard(server: HttpServer): {
 
     if (msgType === 'ping') {
       sendText(peer.socket, { type: 'pong', ts: Date.now() });
+      return;
+    }
+
+    if (msgType === 'fleet:subscribe') {
+      peer.fleetSubscribed = true;
+      fleetSubscribers.add(peer);
+      sendText(peer.socket, {
+        type: 'fleet:snapshot',
+        selfPeerId: peer.peerId,
+        stations: Array.from(fleetStations.values()),
+        events: fleetEvents.slice(0, MAX_FLEET_EVENTS),
+      });
+      return;
+    }
+
+    if (msgType === 'fleet:station_heartbeat') {
+      const cleanId =
+        String(msg.stationId || peer.peerId)
+          .trim()
+          .replace(/[^a-zA-Z0-9_-]/g, '')
+          .slice(0, 48) || peer.peerId;
+      if (!fleetStations.has(cleanId) && fleetStations.size >= MAX_FLEET_STATIONS) {
+        sendText(peer.socket, { type: 'error', error: 'Fleet station capacity reached.' });
+        return;
+      }
+      const isNewStation = !fleetStations.has(cleanId);
+      peer.fleetStationId = cleanId;
+      const usbEndpoints = Math.max(0, Math.min(256, Math.floor(Number(msg.usbEndpoints) || 0)));
+      const unitsToday = Math.max(0, Math.min(100000, Math.floor(Number(msg.unitsToday) || 0)));
+      const rawStatus = String(msg.status || 'idle');
+      const status: LiveFleetStationSnapshot['status'] =
+        rawStatus === 'active' || rawStatus === 'warning' ? rawStatus : 'idle';
+
+      const station: LiveFleetStationSnapshot = {
+        stationId: cleanId,
+        peerId: peer.peerId,
+        stationName: String(msg.stationName || 'Workshop Bench').trim().slice(0, 72) || 'Workshop Bench',
+        technician: String(msg.technician || 'Active Operator').trim().slice(0, 64) || 'Active Operator',
+        activeProfile: String(msg.activeProfile || 'Standby').trim().slice(0, 96) || 'Standby',
+        usbEndpoints,
+        unitsToday,
+        status,
+        transports: Array.isArray(msg.transports)
+          ? msg.transports.map((t: unknown) => String(t).trim().slice(0, 28)).filter(Boolean).slice(0, 8)
+          : [],
+        lastHeartbeatIso: new Date().toISOString(),
+      };
+      fleetStations.set(cleanId, station);
+      broadcastFleet({
+        type: 'fleet:station_upsert',
+        station,
+        stations: Array.from(fleetStations.values()),
+      });
+      if (isNewStation) {
+        broadcastFleetEvent({
+          eventType: 'fleet.station_online',
+          severity: 'info',
+          stationName: station.stationName,
+          summary: `${station.stationName} joined live fleet telemetry (${station.usbEndpoints} USB endpoint${station.usbEndpoints === 1 ? '' : 's'}).`,
+        });
+      }
+      return;
+    }
+
+    if (msgType === 'fleet:event') {
+      const summary = String(msg.summary || '').trim().slice(0, 260);
+      if (!summary) return;
+      broadcastFleetEvent({
+        eventType: msg.eventType || 'fleet.telemetry',
+        severity: msg.severity === 'critical' || msg.severity === 'warn' ? msg.severity : 'info',
+        stationName: String(msg.stationName || peer.deviceName || 'Workshop Bench').trim().slice(0, 80),
+        summary,
+        targetDevice: msg.targetDevice ? String(msg.targetDevice).trim().slice(0, 100) : undefined,
+      });
       return;
     }
 
@@ -385,6 +564,7 @@ export function attachWsSwitchboard(server: HttpServer): {
       joinedAtIso: new Date().toISOString(),
       socket,
       room: '',
+      fleetSubscribed: false,
       rxBuffer: Buffer.alloc(0),
       closed: false,
     };
@@ -474,7 +654,11 @@ export function attachWsSwitchboard(server: HttpServer): {
         activeRooms: rooms.size,
         activePeers,
         persistedRooms: Object.keys(persistedRooms).length,
+        fleetStations: fleetStations.size,
+        fleetSubscribers: fleetSubscribers.size,
       };
     },
+    getFleetSnapshot,
+    broadcastFleetEvent,
   };
 }

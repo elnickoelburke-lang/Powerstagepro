@@ -188,6 +188,17 @@ const RAW_GROUPS: WorkspaceGroupDefinition[] = [
         description: 'Dismiss initial setup wizards rapidly and run repeatable multi-step onboarding sequences.',
         tools: [
           {
+            id: 'shop-intake',
+            label: 'Shop Intake-to-Certificate Wizard',
+            shortTag: '1-Screen Intake · IMEI · QC · PDF Cert · Webhook',
+            description: 'Linear daily bench flow: ticket intake, IMEI & lock check, live USB hardware QC, NIST wipe sign-off, ECDSA PDF certificate, customer receipt, and ERP webhook push.',
+            plainSummary: 'One linear screen for repair shops and refurbishers to check in a phone, run QC & IMEI checks, issue a signed PDF cert + customer receipt, and notify your fleet.',
+            howToUse: 'Enter ticket & IMEI -> Verify IMEI & run live USB QC -> Check owner consent -> Issue signed PDF certificate + customer receipt.',
+            subGroupTitle: 'Day-0 Setup & Playbooks',
+            groupId: 'stage',
+            keywords: ['shop', 'intake', 'wizard', 'ticket', 'receipt', 'imei', 'qc', 'certificate', 'pdf', 'webhook', 'refurb', 'trade-in'],
+          },
+          {
             id: 'staging',
             label: 'Staging Hub',
             shortTag: 'Skip Welcome Screen (OOBE) Bench',

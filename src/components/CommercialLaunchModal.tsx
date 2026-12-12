@@ -13,6 +13,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  Award,
   BadgeCheck,
   Briefcase,
   Check,
@@ -56,10 +57,30 @@ import {
   downloadSignedComplianceCertificatePdf,
   type SignedCertificateEnvelope,
 } from '../utils/signedCertificatePdf';
+import {
+  fetchMergedOperationalAuditEvents,
+  recordDualOperationalAudit,
+  verifyCertificateUniversal,
+} from '../utils/operationalAuditSync';
+import {
+  buildComplianceEvidencePack,
+  renderComplianceEvidenceDossierHtml,
+  triggerBrowserDownload,
+} from '../utils/complianceEvidencePack';
+import { MarketAdvantagePanel } from './MarketAdvantagePanel';
+
+export type CommercialTab =
+  | 'installers'
+  | 'bench_qa'
+  | 'billing_certs'
+  | 'compliance'
+  | 'go_live'
+  | 'market_advantage';
 
 export interface CommercialLaunchModalProps {
   isOpen: boolean;
   onClose: () => void;
+  initialTab?: CommercialTab;
   selectedOem: OEMProfile;
   targetPlatform: 'android' | 'ios';
   commercialProductionMode: boolean;
@@ -74,8 +95,6 @@ export interface CommercialLaunchModalProps {
     cmd?: string
   ) => void;
 }
-
-type CommercialTab = 'installers' | 'bench_qa' | 'billing_certs' | 'compliance' | 'go_live';
 
 interface InstallerItem {
   platform: 'termux' | 'windows' | 'macos' | 'linux';
@@ -151,6 +170,7 @@ const INITIAL_BENCH_PROBES: LiveBenchProbeRow[] = [
 export const CommercialLaunchModal: React.FC<CommercialLaunchModalProps> = ({
   isOpen,
   onClose,
+  initialTab = 'installers',
   selectedOem,
   targetPlatform,
   commercialProductionMode,
@@ -161,7 +181,13 @@ export const CommercialLaunchModal: React.FC<CommercialLaunchModalProps> = ({
   onSelectTab,
   onLogTelemetry,
 }) => {
-  const [activeTab, setActiveTab] = useState<CommercialTab>('installers');
+  const [activeTab, setActiveTab] = useState<CommercialTab>(initialTab);
+
+  useEffect(() => {
+    if (isOpen && initialTab) {
+      setActiveTab(initialTab);
+    }
+  }, [isOpen, initialTab]);
   const [installers, setInstallers] = useState<InstallerItem[]>([]);
   const [bridgeDownloadUrl, setBridgeDownloadUrl] = useState('/api/companion/bridge.mjs');
   const [bridgeSha256, setBridgeSha256] = useState('');
@@ -520,6 +546,16 @@ export const CommercialLaunchModal: React.FC<CommercialLaunchModalProps> = ({
       const data = await resp.json().catch(() => ({}));
 
       if (resp.ok && data?.ok) {
+        if (currentUser?.uid) {
+          void recordDualOperationalAudit({
+            category: 'qa_signoff',
+            action: 'bench_qa_signoff',
+            severity: 'info',
+            targetDevice: `${oemLabel} ${modelLabel}`,
+            outcome: 'success',
+            detail: `${checksToSave.length} QA checks signed off via ${transport}${cleanNotes ? ` — ${cleanNotes}` : ''}`,
+          });
+        }
         setQaFeedback(
           cloudSaved
             ? `Saved hardware QA sign-off for ${oemLabel} ${modelLabel} to Server & Firestore Cloud.`
@@ -528,6 +564,16 @@ export const CommercialLaunchModal: React.FC<CommercialLaunchModalProps> = ({
         setQaNotes('');
         void loadCommercialData();
       } else if (cloudSaved) {
+        if (currentUser?.uid) {
+          void recordDualOperationalAudit({
+            category: 'qa_signoff',
+            action: 'bench_qa_signoff',
+            severity: 'info',
+            targetDevice: `${oemLabel} ${modelLabel}`,
+            outcome: 'success',
+            detail: `${checksToSave.length} QA checks signed off via ${transport} (Firestore Cloud)`,
+          });
+        }
         setQaFeedback(`Saved hardware QA sign-off for ${oemLabel} ${modelLabel} to Firestore Cloud.`);
         setQaNotes('');
         void loadCommercialData();
@@ -601,6 +647,15 @@ export const CommercialLaunchModal: React.FC<CommercialLaunchModalProps> = ({
         } catch {
           syncedToCloud = false;
         }
+        void recordDualOperationalAudit({
+          category: 'certificate',
+          action: 'certificate_ecdsa_signed',
+          severity: 'info',
+          targetDevice: `${data.certificate.payload.deviceOem} ${data.certificate.payload.deviceModel}`,
+          outcome: 'success',
+          detail: `Signed ${data.certificate.certificateId} (${data.certificate.payload.wipeStandard}, ${data.certificate.payload.wipeResult})`,
+          serverEvent: data.auditEvent,
+        });
       }
 
       const fileName = await downloadSignedComplianceCertificatePdf(
@@ -611,7 +666,7 @@ export const CommercialLaunchModal: React.FC<CommercialLaunchModalProps> = ({
       setCertFeedback({
         ok: true,
         text: syncedToCloud
-          ? `Signed ${data.certificate.certificateId}, synced to Firestore Cloud, and downloaded ${fileName}.`
+          ? `Signed ${data.certificate.certificateId}, synced private + zero-PII QR proof to Firestore Cloud, and downloaded ${fileName}.`
           : `Signed ${data.certificate.certificateId} with ECDSA P-256 and downloaded ${fileName}.`,
       });
       onLogTelemetryRef.current?.(
@@ -632,27 +687,14 @@ export const CommercialLaunchModal: React.FC<CommercialLaunchModalProps> = ({
     setVerifying(true);
     setVerifyResult(null);
     try {
-      const resp = await fetch('/api/certificates/verify', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ certificateId: id }),
+      const res = await verifyCertificateUniversal(id);
+      setVerifyResult({
+        ok: res.ok && res.verified,
+        verified: res.verified,
+        message: res.message,
+        digest: res.sha256DigestHex,
+        kid: res.kid,
       });
-      const data = await resp.json().catch(() => ({}));
-      if (resp.ok && data?.verified) {
-        setVerifyResult({
-          ok: true,
-          verified: true,
-          message: `Authentic & untampered — issued to ${data.certificate.payload.organization} for ${data.certificate.payload.deviceOem} ${data.certificate.payload.deviceModel} (${data.certificate.payload.serialOrImei}).`,
-          digest: data.certificate.sha256DigestHex,
-          kid: data.kid,
-        });
-      } else {
-        setVerifyResult({
-          ok: false,
-          verified: false,
-          message: data?.error || 'Certificate verification failed or signature mismatch.',
-        });
-      }
     } finally {
       if (isMountedRef.current) setVerifying(false);
     }
@@ -817,6 +859,7 @@ export const CommercialLaunchModal: React.FC<CommercialLaunchModalProps> = ({
               { id: 'billing_certs', label: '03. Billing & PDFs', icon: FileCheck2 },
               { id: 'compliance', label: '04. Compliance', icon: Scale },
               { id: 'go_live', label: '05. Go-Live & Beta', icon: Rocket },
+              { id: 'market_advantage', label: '06. Market Advantage', icon: Award },
             ] as const
           ).map((t) => {
             const Icon = t.icon;
@@ -1392,13 +1435,71 @@ export const CommercialLaunchModal: React.FC<CommercialLaunchModalProps> = ({
                               {' '}· {c.payload.deviceOem} {c.payload.deviceModel} ({c.payload.serialOrImei})
                             </span>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setVerifyInput(c.certificateId)}
-                            className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
-                          >
-                            Load to Verify
-                          </button>
+                          <div className="flex items-center gap-3 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => setVerifyInput(c.certificateId)}
+                              className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline cursor-pointer"
+                            >
+                              Load to Verify
+                            </button>
+                            <button
+                              type="button"
+                              onClick={async () => {
+                                try {
+                                  const [pubResp, auditRes] = await Promise.all([
+                                    fetch('/api/certificates/public-key').then((r) => r.json()).catch(() => null),
+                                    fetchMergedOperationalAuditEvents().catch(() => ({ events: [] })),
+                                  ]);
+                                  const verifyUrl = `${window.location.origin}/?verify_cert=${encodeURIComponent(c.certificateId)}`;
+                                  const pack = await buildComplianceEvidencePack({
+                                    certificate: c,
+                                    verifyUrl,
+                                    signingAuthorityPublicKeyJwk: pubResp?.publicJwk ?? null,
+                                    auditEvents: auditRes.events,
+                                    hardwareQaSignoffs: qaEntries.map((q) => ({
+                                      oem: q.oem,
+                                      model: q.model,
+                                      transport: q.transport,
+                                      signedOffBy: q.signedOffBy,
+                                      signedOffAtIso: q.signedOffAtIso,
+                                      passedChecks: q.passedChecks,
+                                      notes: q.notes,
+                                    })),
+                                  });
+                                  const dossierHtml = await renderComplianceEvidenceDossierHtml(pack);
+                                  triggerBrowserDownload(
+                                    `PowerStage-Evidence-Pack-${c.certificateId}.json`,
+                                    JSON.stringify(pack, null, 2),
+                                    'application/json'
+                                  );
+                                  triggerBrowserDownload(
+                                    `PowerStage-Evidence-Dossier-${c.certificateId}.html`,
+                                    dossierHtml,
+                                    'text/html;charset=utf-8'
+                                  );
+                                  setCertFeedback({
+                                    ok: true,
+                                    text: `Exported Compliance Evidence Pack (JSON + Printable QR Dossier) for ${c.certificateId} (SHA-256 ${pack.manifestSha256Hex.slice(0, 12)}).`,
+                                  });
+                                  onLogTelemetryRef.current?.(
+                                    'success',
+                                    `Exported Compliance Evidence Pack for ${c.certificateId}`,
+                                    'compliance:export-pack'
+                                  );
+                                } catch {
+                                  setCertFeedback({
+                                    ok: false,
+                                    text: 'Could not generate Compliance Evidence Pack.',
+                                  });
+                                }
+                              }}
+                              className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                            >
+                              <Download className="w-3.5 h-3.5" />
+                              <span>Export Evidence Pack</span>
+                            </button>
+                          </div>
                         </div>
                       ))}
                     </div>
@@ -1688,6 +1789,17 @@ export const CommercialLaunchModal: React.FC<CommercialLaunchModalProps> = ({
                 </div>
               </div>
             </div>
+          )}
+
+          {/* PILLAR 6: MARKET ADVANTAGE (WHOLESALE IMEI, ADISA PCT, DRIVER KITS, FLAT TCO) */}
+          {activeTab === 'market_advantage' && (
+            <MarketAdvantagePanel
+              onOpenBillingModal={() => {
+                onClose();
+                onOpenBillingModal();
+              }}
+              onLogTelemetry={onLogTelemetry}
+            />
           )}
         </div>
       </div>

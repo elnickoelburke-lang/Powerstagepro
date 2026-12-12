@@ -26,6 +26,10 @@ import {
 import { sharedWebUsbFastboot, FastbootSessionInfo } from '../utils/webUsbFastbootTransport';
 import { executeLiveFastboot, isAnyHardwareConnected } from '../utils/hardwareAdbBridge';
 import { computeSha256InWorker } from '../utils/usbWorkerClient';
+import {
+  reportHardwareFailure,
+  requestHardwareSafetyApproval,
+} from '../utils/globalHardwareSafetyBus';
 
 interface FastbootFlasherWorkbenchProps {
   selectedProfile: OEMProfile;
@@ -179,6 +183,16 @@ export const FastbootFlasherWorkbench: React.FC<FastbootFlasherWorkbenchProps> =
   };
 
   const handleRunFastbootCommand = async (cmd: string) => {
+    const normalizedCmd = `fastboot ${cmd.replace(/^erase:/i, 'erase ').replace(/^set_active:/i, '--set-active=')}`;
+    const gate = await requestHardwareSafetyApproval(
+      normalizedCmd,
+      'fastboot',
+      'FastbootFlasherWorkbench'
+    );
+    if (!gate.approved) {
+      appendLog(`[SAFETY GATE] Aborted ${normalizedCmd}`);
+      return null;
+    }
     try {
       appendLog(`[TX] ${cmd}`);
       if (sharedWebUsbFastboot.isConnected()) {
@@ -187,19 +201,26 @@ export const FastbootFlasherWorkbench: React.FC<FastbootFlasherWorkbenchProps> =
           appendLog(`[INFO] ${info}`);
         }
         appendLog(`[RX] ${res.status} ${res.payload}`);
+        if (res.status === 'FAIL') {
+          reportHardwareFailure(res.payload || `Fastboot FAIL on ${cmd}`, normalizedCmd, 'FastbootFlasherWorkbench');
+        }
         onLogTelemetry?.('action', `Fastboot ${cmd} -> ${res.status}`, `fastboot ${cmd}`);
         return res;
       }
       const fbRes = await executeLiveFastboot(cmd);
       if (!fbRes.ok) {
-        appendLog(`[${fbRes.transport}] ${fbRes.error || 'Cannot dispatch Fastboot command — no Fastboot transport online.'}`);
+        const errMsg = fbRes.error || 'Cannot dispatch Fastboot command — no Fastboot transport online.';
+        appendLog(`[${fbRes.transport}] ${errMsg}`);
+        reportHardwareFailure(errMsg, normalizedCmd, 'FastbootFlasherWorkbench');
         return null;
       }
       appendLog(`[RX · ${fbRes.transport}] ${fbRes.stdout || 'OKAY'}`);
       onLogTelemetry?.('action', `Fastboot (${fbRes.transport}) ${cmd}`, `fastboot ${cmd}`);
       return { status: 'OKAY' as const, payload: fbRes.stdout, infoMessages: [] };
     } catch (err: any) {
-      appendLog(`[ERROR] ${cmd}: ${err?.message || 'Fastboot transfer error'}`);
+      const errMsg = err?.message || 'Fastboot transfer error';
+      appendLog(`[ERROR] ${cmd}: ${errMsg}`);
+      reportHardwareFailure(errMsg, normalizedCmd, 'FastbootFlasherWorkbench');
       return null;
     }
   };
@@ -229,6 +250,17 @@ export const FastbootFlasherWorkbench: React.FC<FastbootFlasherWorkbenchProps> =
       return;
     }
 
+    const flashCmdLabel = `fastboot flash ${selectedPartition} ${selectedImageFile.name}`;
+    const gate = await requestHardwareSafetyApproval(
+      flashCmdLabel,
+      'fastboot',
+      'FastbootFlasherWorkbench'
+    );
+    if (!gate.approved) {
+      appendLog(`[SAFETY GATE] Aborted ${flashCmdLabel}`);
+      return;
+    }
+
     setIsFlashing(true);
     setFlashProgress(2);
     try {
@@ -250,13 +282,17 @@ export const FastbootFlasherWorkbench: React.FC<FastbootFlasherWorkbenchProps> =
         onLogTelemetry?.(
           'success',
           `Fastboot flashed ${selectedPartition} (${selectedImageFile.name})`,
-          `fastboot flash ${selectedPartition} ${selectedImageFile.name}`
+          flashCmdLabel
         );
       } else {
-        appendLog(`[flash FAIL] Bootloader rejected flash: ${flashRes.payload}`);
+        const failMsg = flashRes.payload || 'Bootloader rejected flash';
+        appendLog(`[flash FAIL] Bootloader rejected flash: ${failMsg}`);
+        reportHardwareFailure(failMsg, flashCmdLabel, 'FastbootFlasherWorkbench');
       }
     } catch (err: any) {
-      appendLog(`[flash ERROR] ${err?.message || 'Transfer interrupted'}`);
+      const errMsg = err?.message || 'Transfer interrupted';
+      appendLog(`[flash ERROR] ${errMsg}`);
+      reportHardwareFailure(errMsg, flashCmdLabel, 'FastbootFlasherWorkbench');
     } finally {
       setIsFlashing(false);
     }

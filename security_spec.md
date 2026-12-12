@@ -44,3 +44,10 @@
 26. **Revoked Member Persistence Attack**: Team member with `status: 'revoked'` in `/team_members` attempts to read or write shared team records.
 27. **Shared Email Array Exhaustion**: Authenticated user writes `sharedWithEmails` with `> 25` entries or non-string items.
 28. **Team Roster PII Scraping**: Non-admin authenticated user attempts `get` on another teammate's `/team_members/{otherEmail}` or scrapes `/team_members` via `list`.
+29. **Operational Audit Log Mutation / Tampering**: Owner attempts `update` on `/operational_audit_events/{eventId}` to rewrite `detail`, `outcome`, or `entryDigestSha256` (must be strictly immutable: `allow update: if false`).
+30. **Operational Audit Hash Format Poisoning**: Authenticated user attempts create on `/operational_audit_events/{eventId}` with non-64-hex `prevDigestSha256` or `entryDigestSha256`, or invalid `category`/`outcome` enum.
+31. **Operational Audit Cross-Owner List Scraping**: Authenticated user lists `/operational_audit_events` without scoping to `ownerUid == request.auth.uid` or `sharedWithEmails`.
+32. **Public Certificate Verification Enumeration (List Scrape)**: Unauthenticated or authenticated user attempts `list('/public_cert_verifications')` to enumerate all issued certificates (must be strictly denied: `allow list: if false`).
+33. **Orphaned Public Certificate Proof Creation**: Authenticated user attempts to create `/public_cert_verifications/CERT-FAKE` outside an atomic `writeBatch` without a matching `/signed_certificates/CERT-FAKE` document owned by `request.auth.uid` (`existsAfter` + `getAfter` atomicity gate must reject).
+34. **Public Certificate PII / Shadow Field Injection**: Authenticated user attempts to include `technician`, `serialOrImei`, or `email` inside `/public_cert_verifications/{certificateId}` (`hasOnly` zero-PII allowlist must reject).
+

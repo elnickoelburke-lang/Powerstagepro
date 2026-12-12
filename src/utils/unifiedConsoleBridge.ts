@@ -22,6 +22,10 @@ import {
   resolveCommandInput,
 } from './dualPlaneCommandBus';
 import {
+  reportHardwareFailure,
+  requestHardwareSafetyApproval,
+} from './globalHardwareSafetyBus';
+import {
   probeSameDeviceExecutionPathway,
   refreshConnectedTargets,
   setPreferredTransport,
@@ -2227,6 +2231,8 @@ class UnifiedConsoleBridgeManager {
       preferredPlane?: ConsolePlaneSelection;
       hostConfig?: HostBridgeConfig;
       hotspotTarget?: { ip: string; port: number };
+      safetyConfirmed?: boolean;
+      sourceLabel?: string;
       onAppAction?: (
         actionCommand: string
       ) => { ok: boolean; message: string } | Promise<{ ok: boolean; message: string }>;
@@ -2235,6 +2241,7 @@ class UnifiedConsoleBridgeManager {
     const t0 = performance.now();
     const id = `ucb_${Date.now()}_${crypto.randomUUID().slice(0, 6)}`;
     const trimmed = rawInput.trim();
+    const sourceLabel = options?.sourceLabel || 'UnifiedConsoleBridge';
     const makeResult = (
       plane: DualPlaneCommandResult['plane'],
       modeTag: DualPlaneCommandResult['modeTag'],
@@ -2267,6 +2274,9 @@ class UnifiedConsoleBridgeManager {
           durationMs: result.durationMs,
         });
       }
+      if (!ok && output && !output.startsWith('[SAFETY GATE BLOCKED]')) {
+        reportHardwareFailure(output, commandText, sourceLabel);
+      }
       return result;
     };
 
@@ -2275,6 +2285,22 @@ class UnifiedConsoleBridgeManager {
     }
 
     const builtin = parseBridgeBuiltinCommand(trimmed);
+    if (!builtin.isBridgeBuiltin && !options?.safetyConfirmed) {
+      const gate = await requestHardwareSafetyApproval(
+        trimmed,
+        options?.preferredPlane || 'auto',
+        sourceLabel
+      );
+      if (!gate.approved) {
+        return makeResult(
+          'app',
+          'ERROR',
+          false,
+          `[SAFETY GATE BLOCKED] ${gate.assessment.title} — ${gate.reason || 'Destructive command aborted by technician.'}`,
+          trimmed
+        );
+      }
+    }
     if (builtin.isBridgeBuiltin) {
       if (builtin.subcommand === 'probe') {
         const snap = await this.probeAllChannels(true);

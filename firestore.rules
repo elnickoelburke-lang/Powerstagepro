@@ -625,12 +625,80 @@ service cloud.firestore {
         && (data.passedChecks.size() == 0 || (data.passedChecks[0] is string && data.passedChecks[0].size() <= 80))
         && data.notes is string && data.notes.size() <= 400
         && isValidSharedWithEmails(data)
+      && data.createdAt is timestamp
+      && data.updatedAt is timestamp;
+    }
+
+    function isValidOperationalAuditEvent(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'timestampIso', 'actorEmail', 'category', 'action',
+          'severity', 'targetDevice', 'outcome', 'detail',
+          'prevDigestSha256', 'entryDigestSha256', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'timestampIso', 'actorEmail', 'category', 'action',
+          'severity', 'targetDevice', 'outcome', 'detail',
+          'prevDigestSha256', 'entryDigestSha256', 'sharedWithEmails', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.ownerUid)
+        && (data.ownerUid == request.auth.uid || isAdmin())
+        && data.timestampIso is string && data.timestampIso.size() >= 1 && data.timestampIso.size() <= 64
+        && data.actorEmail is string && data.actorEmail.size() >= 1 && data.actorEmail.size() <= 160
+        && data.category in [
+          'hardware_action', 'firmware_safety', 'certificate', 'apple_mdm',
+          'licensing', 'qa_signoff', 'webhook', 'recovery_triage', 'security'
+        ]
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 120
+        && data.severity in ['info', 'warn', 'critical']
+        && data.targetDevice is string && data.targetDevice.size() <= 160
+        && data.outcome in ['success', 'blocked', 'failed']
+        && data.detail is string && data.detail.size() >= 1 && data.detail.size() <= 500
+        && isValidSha256(data.prevDigestSha256)
+        && isValidSha256(data.entryDigestSha256)
+        && isValidSharedWithEmails(data)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicCertVerification(data) {
+      return data.keys().hasAll([
+          'certificateId', 'ownerUid', 'issuedAtIso', 'kid',
+          'fullPayloadDigestSha256', 'publicSha256Hex', 'publicSignatureBase64Url',
+          'organization', 'deviceOem', 'deviceModel', 'platform',
+          'wipeStandard', 'wipeResult', 'qcCheckCount', 'complianceScope',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'certificateId', 'ownerUid', 'issuedAtIso', 'kid',
+          'fullPayloadDigestSha256', 'publicSha256Hex', 'publicSignatureBase64Url',
+          'organization', 'deviceOem', 'deviceModel', 'platform',
+          'wipeStandard', 'wipeResult', 'qcCheckCount', 'complianceScope',
+          'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.certificateId)
+        && data.certificateId.size() <= 64
+        && isValidId(data.ownerUid)
+        && (data.ownerUid == request.auth.uid || isAdmin())
+        && data.issuedAtIso is string && data.issuedAtIso.size() >= 1 && data.issuedAtIso.size() <= 64
+        && data.kid is string && data.kid.size() >= 1 && data.kid.size() <= 64
+        && isValidSha256(data.fullPayloadDigestSha256)
+        && isValidSha256(data.publicSha256Hex)
+        && data.publicSignatureBase64Url is string && data.publicSignatureBase64Url.size() >= 16 && data.publicSignatureBase64Url.size() <= 512
+        && data.organization is string && data.organization.size() >= 1 && data.organization.size() <= 100
+        && data.deviceOem is string && data.deviceOem.size() >= 1 && data.deviceOem.size() <= 60
+        && data.deviceModel is string && data.deviceModel.size() >= 1 && data.deviceModel.size() <= 80
+        && data.platform in ['android', 'ios']
+        && data.wipeStandard is string && data.wipeStandard.size() >= 1 && data.wipeStandard.size() <= 100
+        && data.wipeResult in ['PASS', 'VERIFIED_READY']
+        && data.qcCheckCount is number && data.qcCheckCount >= 0 && data.qcCheckCount <= 24
+        && data.complianceScope is string && data.complianceScope.size() >= 1 && data.complianceScope.size() <= 320
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
 
     // =========================================================================
-    // Collection Rules (All 17 Collections)
+    // Collection Rules (All 19 Collections)
     // =========================================================================
 
     // 1. User Profiles (Strict PII Isolation: owner read/write only)
@@ -1261,6 +1329,53 @@ service cloud.firestore {
             && !isImmutableRetentionActive()
           )
         );
+    }
+
+    // 18. Immutable Tamper-Evident Operational Audit Trail (SHA-256 Hash-Chained)
+    match /operational_audit_events/{eventId} {
+      allow get: if isSignedIn()
+        && isValidId(eventId)
+        && !isRevokedMember()
+        && (existing().ownerUid == request.auth.uid || isAdmin() || (isSharedReader(existing()) && isAllowedByOrgPolicy()));
+      allow list: if isSignedIn() && (
+        resource.data.ownerUid == request.auth.uid
+        || isBootstrapAdmin()
+        || isSharedReader(resource.data)
+      );
+      allow create: if isSignedIn()
+        && isValidId(eventId)
+        && isValidOperationalAuditEvent(incoming())
+        && incoming().id == eventId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && canWriteFleetOperations();
+      allow update: if false;
+      allow delete: if isSignedIn()
+        && isValidId(eventId)
+        && !isRevokedMember()
+        && isAdmin();
+    }
+
+    // 19. Split-Collection Zero-PII Public Certificate Verification Proofs (QR Code Lookup)
+    match /public_cert_verifications/{certificateId} {
+      allow get: if isValidId(certificateId);
+      allow list: if false;
+      allow create: if isSignedIn()
+        && isValidId(certificateId)
+        && isValidPublicCertVerification(incoming())
+        && incoming().certificateId == certificateId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && canWriteFleetOperations()
+        && existsAfter(/databases/$(database)/documents/signed_certificates/$(certificateId))
+        && getAfter(/databases/$(database)/documents/signed_certificates/$(certificateId)).data.ownerUid == request.auth.uid;
+      allow update: if false;
+      allow delete: if isSignedIn()
+        && isValidId(certificateId)
+        && !isRevokedMember()
+        && isAdmin();
     }
   }
 }

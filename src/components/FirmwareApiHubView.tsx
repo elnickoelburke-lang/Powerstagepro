@@ -15,6 +15,7 @@ import {
 } from '../data/firmwareApiDatabase';
 import { sharedWebUsbAdb } from '../utils/webUsbAdbTransport';
 import { getTransportSelection } from '../utils/hardwareAdbBridge';
+import { getClientAuthHeaders } from '../utils/authHeaders';
 import {
   Search,
   Download,
@@ -146,7 +147,7 @@ export const FirmwareApiHubView: React.FC<FirmwareApiHubViewProps> = ({
     try {
       const res = await fetch('/api/webhook/dispatch', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getClientAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           webhookUrl: webhookUrl.trim(),
           eventType: 'STAGING_FIRMWARE_AUDIT',

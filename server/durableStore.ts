@@ -124,6 +124,49 @@ export interface SignedComplianceCertificateRecord {
     ownerConsentAttested: true;
     complianceScope: string;
   };
+  publicProof?: {
+    canonicalPublicJson: string;
+    publicSha256Hex: string;
+    publicSignatureBase64Url: string;
+  };
+}
+
+export interface OperationalAuditRecord {
+  id: string;
+  timestampIso: string;
+  actorEmail: string;
+  actorUid?: string;
+  category:
+    | 'hardware_action'
+    | 'firmware_safety'
+    | 'certificate'
+    | 'apple_mdm'
+    | 'licensing'
+    | 'qa_signoff'
+    | 'webhook'
+    | 'recovery_triage'
+    | 'security';
+  action: string;
+  severity: 'info' | 'warn' | 'critical';
+  targetDevice?: string;
+  outcome: 'success' | 'blocked' | 'failed';
+  detail: string;
+  prevDigestSha256: string;
+  entryDigestSha256: string;
+}
+
+export interface PersistedFleetWebhookRecord {
+  id: string;
+  name: string;
+  url: string;
+  events: string[];
+  secret?: string;
+  enabled: boolean;
+  createdAtIso: string;
+  lastDeliveryAtIso?: string;
+  lastStatusCode?: number;
+  lastDeliveryOk?: boolean;
+  lastError?: string;
 }
 
 export const DURABLE_FILES = {
@@ -134,4 +177,6 @@ export const DURABLE_FILES = {
   SWITCHBOARD_ROOMS: 'switchboard-rooms.json',
   LAB_QA_MATRIX: 'lab-qa-matrix.json',
   SIGNED_CERTIFICATES: 'signed-certificates.json',
+  OPERATIONAL_AUDIT: 'operational-audit.json',
+  FLEET_WEBHOOKS: 'fleet-webhooks.json',
 } as const;

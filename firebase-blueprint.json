@@ -1488,6 +1488,221 @@
         "createdAt",
         "updatedAt"
       ]
+    },
+    "OperationalAuditEventDoc": {
+      "title": "OperationalAuditEventDoc",
+      "description": "Immutable tamper-evident SHA-256 hash-chained operational audit record synced per operator across workshops and cloud deployments.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "timestampIso": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "actorEmail": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "hardware_action",
+            "firmware_safety",
+            "certificate",
+            "apple_mdm",
+            "licensing",
+            "qa_signoff",
+            "webhook",
+            "recovery_triage",
+            "security"
+          ]
+        },
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "severity": {
+          "type": "string",
+          "enum": ["info", "warn", "critical"]
+        },
+        "targetDevice": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "outcome": {
+          "type": "string",
+          "enum": ["success", "blocked", "failed"]
+        },
+        "detail": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "prevDigestSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "entryDigestSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "sharedWithEmails": {
+          "type": "array",
+          "description": "Optional bounded list (max 25) of lowercase team member emails authorized to read this audit event."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "timestampIso",
+        "actorEmail",
+        "category",
+        "action",
+        "severity",
+        "targetDevice",
+        "outcome",
+        "detail",
+        "prevDigestSha256",
+        "entryDigestSha256",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "PublicCertificateVerificationDoc": {
+      "title": "PublicCertificateVerificationDoc",
+      "description": "Split-collection zero-PII public verification proof atomically linked to signed_certificates/{certificateId} for QR code authenticity lookups without exposing technician emails or hardware serials.",
+      "type": "object",
+      "properties": {
+        "certificateId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "issuedAtIso": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "kid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "fullPayloadDigestSha256": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "publicSha256Hex": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "publicSignatureBase64Url": {
+          "type": "string",
+          "minLength": 16,
+          "maxLength": 512
+        },
+        "organization": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "deviceOem": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "deviceModel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["android", "ios"]
+        },
+        "wipeStandard": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "wipeResult": {
+          "type": "string",
+          "enum": ["PASS", "VERIFIED_READY"]
+        },
+        "qcCheckCount": {
+          "type": "number"
+        },
+        "complianceScope": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 320
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "certificateId",
+        "ownerUid",
+        "issuedAtIso",
+        "kid",
+        "fullPayloadDigestSha256",
+        "publicSha256Hex",
+        "publicSignatureBase64Url",
+        "organization",
+        "deviceOem",
+        "deviceModel",
+        "platform",
+        "wipeStandard",
+        "wipeResult",
+        "qcCheckCount",
+        "complianceScope",
+        "createdAt",
+        "updatedAt"
+      ]
     }
   },
   "firestore": {
@@ -1558,6 +1773,14 @@
     "/bench_qa_runs/{runId}": {
       "schema": { "$ref": "#/entities/BenchQaRunDoc" },
       "description": "Real-device hardware Bench QA verification sign-off records synced across mobile and desktop benches."
+    },
+    "/operational_audit_events/{eventId}": {
+      "schema": { "$ref": "#/entities/OperationalAuditEventDoc" },
+      "description": "Immutable tamper-evident SHA-256 hash-chained operational audit events synced across workshops and cloud deployments."
+    },
+    "/public_cert_verifications/{certificateId}": {
+      "schema": { "$ref": "#/entities/PublicCertificateVerificationDoc" },
+      "description": "Split-collection zero-PII public certificate verification proofs atomically linked to signed_certificates for permanent QR code lookups."
     }
   }
 }

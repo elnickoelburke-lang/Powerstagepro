@@ -11,6 +11,31 @@ import net from 'node:net';
 import { createPrivateKey, sign as nodeCryptoSign, timingSafeEqual, webcrypto } from 'node:crypto';
 import QRCode from 'qrcode';
 import { OEM_PROFILES } from '../src/data/oemProfiles';
+import {
+  classifyHardwareCommand,
+  diagnoseHardwareFailure,
+} from '../src/utils/hardwareSafetyGuard';
+import {
+  ALLOWED_WEBHOOK_EVENTS,
+  deleteFleetWebhook,
+  dispatchFleetWebhooks,
+  listFleetWebhooks,
+  registerFleetWebhook,
+  testFleetWebhookById,
+  type FleetWebhookEventType,
+} from './fleetWebhookEngine';
+import type { FleetHubHandle } from './wsSwitchboard';
+import {
+  buildAdisaPctReadinessSnapshot,
+  buildNativeDriverBootstrapKit,
+  calculateFlatBenchTco,
+  executeWholesaleImeiLookup,
+  getImeiProviderStatuses,
+  signAdisaPctSubmissionDossier,
+  type ImeiCheckType,
+  type ImeiProviderId,
+  type NativeDriverOs,
+} from './marketAdvantageEngine';
 
 const subtle = webcrypto.subtle;
 
@@ -22,6 +47,7 @@ export interface VendorSigningAuthorityHandle {
 
 export interface PowerStageApiV1Deps {
   getVendorSigningAuthority: () => Promise<VendorSigningAuthorityHandle>;
+  getFleetHub?: () => FleetHubHandle | null;
 }
 
 interface StagingRunRecord {
@@ -68,6 +94,47 @@ function persistDurableStagingRuns(runs: StagingRunRecord[]): void {
 }
 
 const stagingRunStore: StagingRunRecord[] = loadDurableStagingRuns();
+
+interface BetaFeedbackRecord {
+  id: string;
+  submittedAtUtc: string;
+  testerName: string;
+  shopType: 'independent_repair' | 'refurbisher_itad' | 'enterprise_it' | 'individual_tester';
+  deviceTested: string;
+  transportUsed: 'webusb_adb' | 'termux_otg' | 'host_bridge_windows' | 'host_bridge_macos' | 'host_bridge_linux' | 'wireless_adb' | 'browser_only';
+  rating: number;
+  workedWell: string;
+  issuesFound: string;
+  wouldPayFlatBench: 'yes' | 'maybe' | 'no';
+  contactEmail?: string;
+}
+
+const MAX_BETA_FEEDBACK = 200;
+const BETA_FEEDBACK_FILE = path.resolve(DATA_STORE_DIR, 'beta-feedback.json');
+
+function loadDurableBetaFeedback(): BetaFeedbackRecord[] {
+  try {
+    if (!BETA_FEEDBACK_FILE.startsWith(DATA_STORE_DIR + path.sep)) return [];
+    if (!fs.existsSync(BETA_FEEDBACK_FILE)) return [];
+    const parsed = JSON.parse(fs.readFileSync(BETA_FEEDBACK_FILE, 'utf8'));
+    if (!Array.isArray(parsed)) return [];
+    return parsed.slice(0, MAX_BETA_FEEDBACK);
+  } catch {
+    return [];
+  }
+}
+
+function persistDurableBetaFeedback(items: BetaFeedbackRecord[]): void {
+  try {
+    if (!BETA_FEEDBACK_FILE.startsWith(DATA_STORE_DIR + path.sep)) return;
+    fs.mkdirSync(DATA_STORE_DIR, { recursive: true });
+    fs.writeFileSync(BETA_FEEDBACK_FILE, JSON.stringify(items.slice(0, MAX_BETA_FEEDBACK), null, 2), 'utf8');
+  } catch {
+    // Non-fatal in read-only sandboxes
+  }
+}
+
+const betaFeedbackStore: BetaFeedbackRecord[] = loadDurableBetaFeedback();
 
 interface AdbAttachedDevice {
   serial: string;
@@ -518,13 +585,18 @@ export function createPowerStageApiV1Router(deps: PowerStageApiV1Deps): express.
       },
       endpoints: [
         'GET /api/v1/health',
+        'GET /api/v1/server/status',
+        'GET /api/v1/contract',
         'GET /api/v1/openapi.json',
+        'POST /api/v1/safety/classify',
+        'POST /api/v1/recovery/diagnose',
         'GET /api/v1/profiles',
         'GET /api/v1/profiles/:id',
         'POST /api/v1/recipes/adb',
         'POST /api/v1/provisioning/qr',
         'GET /api/v1/adb/agents',
         'POST /api/v1/adb/exec',
+        'POST /api/v1/adb/exec-batch',
         'GET /api/v1/staging/runs',
         'POST /api/v1/staging/runs',
         'GET /api/v1/staging/runs/:runId',
@@ -532,8 +604,165 @@ export function createPowerStageApiV1Router(deps: PowerStageApiV1Deps): express.
         'GET /api/v1/usb/vendors',
         'GET /api/v1/cli/download',
         'GET /api/v1/cli/install.sh',
+        'GET /api/v1/fleet/live',
+        'GET /api/v1/imei/providers',
+        'POST /api/v1/imei/lookup',
+        'GET /api/v1/adisa/pct-readiness',
+        'POST /api/v1/adisa/pct-dossier',
+        'GET /api/v1/companion/driver-kits',
+        'GET /api/v1/companion/driver-kit/:os',
+        'POST /api/v1/pricing/tco-estimate',
+        'GET /api/v1/beta/feedback',
+        'POST /api/v1/beta/feedback',
       ],
     });
+  });
+
+  // 1b. GET /api/v1/contract — Self-Describing 3-Layer Programmatic Interface Contract
+  router.get('/contract', (req: Request, res: Response): any => {
+    const proto = (req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+    const host = req.get('x-forwarded-host') || req.get('host') || 'localhost:3000';
+    const baseUrl = `${proto}://${host}`;
+    return res.json({
+      ok: true,
+      service: 'PowerStage Pro Programmatic Interface',
+      version: '1.0.0',
+      layers: {
+        webRestApi: {
+          baseUrl: `${baseUrl}/api/v1`,
+          openApiSpec: `${baseUrl}/api/v1/openapi.json`,
+          authHeader: 'Authorization: Bearer <Firebase_ID_Token> or X-API-Key: <POWERSTAGE_API_KEY>',
+          runtimeEnforcement: [
+            'Strict payload bounds, regex ID validation, and MIME/schema checking on every route.',
+            'Destructive ADB/Fastboot commands return HTTP 428 unless confirmDestructive: true is explicitly supplied.',
+            'Tamper-evident SHA-256 hash-chained operational audit + ECDSA P-256 certificate verification.',
+          ],
+          endpoints: [
+            { method: 'GET', path: '/api/v1/health', summary: 'Service status & capability inventory' },
+            { method: 'GET', path: '/api/v1/server/status', summary: 'Programmatic server runtime metrics, signing authority KID & safety gate status' },
+            { method: 'GET', path: '/api/v1/contract', summary: '3-layer programmatic contract (REST + SDK + Hardware Bridge)' },
+            { method: 'POST', path: '/api/v1/safety/classify', summary: 'Classify hardware/firmware command risk & preflight checklist' },
+            { method: 'POST', path: '/api/v1/recovery/diagnose', summary: 'Map hardware/USB/Fastboot/iOS errors to step-by-step recovery playbooks' },
+            { method: 'POST', path: '/api/v1/adb/exec', summary: 'Programmatic Cloud-to-USB ADB execution with destructive 428 gate' },
+            { method: 'POST', path: '/api/v1/adb/exec-batch', summary: 'Parallel multi-device bench execution with destructive 428 gate' },
+            { method: 'POST', path: '/api/v1/provisioning/qr', summary: 'Generate Android Enterprise 6-Tap QR provisioning payload' },
+            { method: 'POST', path: '/api/v1/recipes/adb', summary: 'Generate sanitized OEM-specific ADB staging recipes' },
+            { method: 'POST', path: '/api/v1/staging/runs', summary: 'Record ECDSA-signed device staging receipt' },
+            { method: 'GET', path: '/api/system/audit', summary: 'Live Core 9-System Truth Audit & Release Readiness' },
+            { method: 'POST', path: '/api/certificates/verify', summary: 'Cryptographic ECDSA P-256 compliance certificate verification' },
+            { method: 'GET', path: '/api/v1/imei/providers', summary: 'Wholesale IMEI / GSMA / FMI / MDM lock feed readiness' },
+            { method: 'POST', path: '/api/v1/imei/lookup', summary: 'Luhn + TAC validation and live server-proxied carrier/lock lookup' },
+            { method: 'GET', path: '/api/v1/adisa/pct-readiness', summary: 'Live ADISA Product Claims Test & R2v3 10-control readiness report' },
+            { method: 'POST', path: '/api/v1/adisa/pct-dossier', summary: 'Generate ECDSA P-256 signed ADISA PCT lab submission dossier' },
+            { method: 'GET', path: '/api/v1/companion/driver-kits', summary: 'Downloadable bare-metal USB driver & tool kits (Windows / macOS / Linux udev)' },
+            { method: 'POST', path: '/api/v1/pricing/tco-estimate', summary: 'Flat per-bench unlimited vs. per-device incumbent TCO & savings calculator' },
+            { method: 'GET', path: '/api/v1/beta/feedback', summary: 'Summary & recent structured external beta tester device reports' },
+            { method: 'POST', path: '/api/v1/beta/feedback', summary: 'Submit a real-device external beta test report & rating' },
+          ],
+        },
+        browserSdk: {
+          globalHandle: 'window.PowerStageAPI',
+          methods: [
+            'exec(command, { preferredPlane?, sourceLabel? })',
+            'classifySafety(command, plane?)',
+            'diagnoseFailure(errorText, command?)',
+            'getDevices()',
+            'getBridgeStatus()',
+            'verifyCertificate(certificateId)',
+            'getSystemAudit()',
+            'getContract()',
+          ],
+          safetyGuarantee:
+            'Every SDK hardware execution routes through UnifiedConsoleBridge and the Global Destructive Safety Gate + Failure Recovery Bus.',
+        },
+        localHardwareBridge: {
+          defaultBaseUrl: 'http://127.0.0.1:8765',
+          fallbackPorts: [8766, 8767, 8768, 8769, 8770],
+          endpoints: [
+            'GET /health',
+            'GET /api/v1/adb/devices',
+            'POST /api/v1/adb/shell',
+            'POST /exec',
+          ],
+          offlineBundlesUrl: `${baseUrl}/api/companion/installers`,
+        },
+      },
+    });
+  });
+
+  // 1c. POST /api/v1/safety/classify — Runtime Hardware Command Risk Classification
+  router.post('/safety/classify', (req: Request, res: Response): any => {
+    const { command, plane } = (req.body || {}) as { command?: unknown; plane?: unknown };
+    if (typeof command !== 'string' || !command.trim() || command.length > 2048) {
+      return res.status(400).json({
+        ok: false,
+        code: 'INVALID_COMMAND',
+        error: 'Provide a non-empty string "command" (max 2048 chars).',
+      });
+    }
+    const cleanPlane = typeof plane === 'string' ? plane.trim().slice(0, 32) : undefined;
+    const assessment = classifyHardwareCommand(command.trim(), cleanPlane);
+    return res.json({
+      ok: true,
+      command: command.trim(),
+      plane: cleanPlane || 'auto',
+      assessment,
+    });
+  });
+
+  // 1d. POST /api/v1/recovery/diagnose — Runtime Failure Recovery Playbook Engine
+  router.post('/recovery/diagnose', (req: Request, res: Response): any => {
+    const { errorText, command } = (req.body || {}) as { errorText?: unknown; command?: unknown };
+    if (typeof errorText !== 'string' || !errorText.trim() || errorText.length > 4000) {
+      return res.status(400).json({
+        ok: false,
+        code: 'INVALID_ERROR_TEXT',
+        error: 'Provide a non-empty string "errorText" (max 4000 chars).',
+      });
+    }
+    const cleanCmd = typeof command === 'string' ? command.trim().slice(0, 1024) : undefined;
+    const playbook = diagnoseHardwareFailure(errorText.trim(), cleanCmd);
+    return res.json({
+      ok: true,
+      playbook,
+    });
+  });
+
+  // 1e. GET /api/v1/server/status — Programmatic Server Runtime & Cryptographic Authority API
+  router.get('/server/status', async (_req: Request, res: Response): Promise<any> => {
+    try {
+      const authState = await deps.getVendorSigningAuthority();
+      const mem = process.memoryUsage();
+      return res.json({
+        ok: true,
+        service: 'PowerStage Pro Server Runtime API',
+        version: '1.0.0',
+        timestampUtc: new Date().toISOString(),
+        runtime: {
+          nodeVersion: process.version,
+          platform: process.platform,
+          uptimeSeconds: Math.round(process.uptime()),
+          rssMb: Math.round(mem.rss / (1024 * 1024)),
+          heapUsedMb: Math.round(mem.heapUsed / (1024 * 1024)),
+        },
+        cryptographicAuthority: {
+          algorithm: 'ECDSA-P256-SHA256',
+          kid: authState.kid,
+          publicKeyEndpoint: '/api/certificates/public-key',
+        },
+        safetyGates: {
+          destructiveRestGateEnabled: true,
+          destructiveHttpCode: 428,
+          requiredField: 'confirmDestructive: true',
+          onlineAdbAgents: getActiveAdbAgents().length,
+        },
+      });
+    } catch (error: any) {
+      return res.status(500).json({
+        ok: false,
+        error: error?.message || 'Unable to inspect server runtime status.',
+      });
+    }
   });
 
   // 2. GET /api/v1/openapi.json
@@ -1275,6 +1504,15 @@ export function createPowerStageApiV1Router(deps: PowerStageApiV1Deps): express.
           code: 'HAZARDOUS_COMMAND_BLOCKED',
         });
       }
+      const risk = classifyHardwareCommand(resolvedCommand, 'adb');
+      if (risk.requiresConfirmation && (req.body as { confirmDestructive?: unknown })?.confirmDestructive !== true) {
+        return res.status(428).json({
+          ok: false,
+          code: 'DESTRUCTIVE_CONFIRMATION_REQUIRED',
+          error: `Destructive hardware command blocked by PowerStage Safety Gate (${risk.title}). Pass "confirmDestructive": true after completing preflight checks.`,
+          assessment: risk,
+        });
+      }
     }
 
     const cleanSerial = serial ? String(serial).trim() : undefined;
@@ -1383,6 +1621,15 @@ export function createPowerStageApiV1Router(deps: PowerStageApiV1Deps): express.
       resolvedCommand = def.command;
     } else {
       resolvedCommand = String(command || '').replace(/^adb\s+shell\s+/i, '').trim();
+      const risk = classifyHardwareCommand(resolvedCommand, 'adb');
+      if (risk.requiresConfirmation && (req.body as { confirmDestructive?: unknown })?.confirmDestructive !== true) {
+        return res.status(428).json({
+          ok: false,
+          code: 'DESTRUCTIVE_CONFIRMATION_REQUIRED',
+          error: `Batch destructive command blocked by PowerStage Safety Gate (${risk.title}). Pass "confirmDestructive": true after completing preflight checks.`,
+          assessment: risk,
+        });
+      }
       if (!resolvedCommand || resolvedCommand.length > 1024 || resolvedCommand.includes('\0')) {
         return res.status(400).json({ ok: false, error: 'Provide a valid ADB shell command (max 1024 chars).', code: 'INVALID_ADB_COMMAND' });
       }
@@ -2241,6 +2488,446 @@ echo "Try: $BIN_DIR/powerstage health"
     res.setHeader('Content-Type', 'text/x-shellscript; charset=utf-8');
     res.setHeader('Cache-Control', 'no-store');
     return res.send(script);
+  });
+
+  // =========================================================================
+  // 14. Live Multi-Bench Fleet Sync & Outbound Webhook Automation
+  // =========================================================================
+  router.get('/fleet/live', (_req: Request, res: Response): any => {
+    const hub = deps.getFleetHub?.() ?? null;
+    const snapshot = hub ? hub.getFleetSnapshot() : { stations: [], events: [] };
+    const stats = hub ? hub.getStats() : null;
+    return res.json({
+      ok: true,
+      timestampUtc: new Date().toISOString(),
+      wsPath: '/ws/switchboard',
+      activeStationCount: snapshot.stations.length,
+      subscriberCount: stats?.fleetSubscribers ?? 0,
+      stations: snapshot.stations,
+      events: snapshot.events,
+    });
+  });
+
+  router.post('/fleet/events', requireOptionalApiKey, (req: Request, res: Response): any => {
+    const body = (req.body || {}) as {
+      eventType?: string;
+      severity?: 'info' | 'warn' | 'critical';
+      stationName?: string;
+      summary?: string;
+      targetDevice?: string;
+      dispatchWebhooks?: boolean;
+    };
+    const summary = String(body.summary || '').trim().slice(0, 260);
+    if (!summary) {
+      return res.status(400).json({ ok: false, error: 'summary is required.' });
+    }
+    const hub = deps.getFleetHub?.() ?? null;
+    const allowedEventTypes = new Set<string>([
+      'certificate.signed',
+      'staging.completed',
+      'safety.gate',
+      'recovery.triggered',
+      'fleet.station_online',
+      'fleet.telemetry',
+    ]);
+    const eventType = allowedEventTypes.has(String(body.eventType || ''))
+      ? (body.eventType as any)
+      : 'fleet.telemetry';
+    const created = hub
+      ? hub.broadcastFleetEvent({
+          eventType,
+          severity: body.severity === 'critical' || body.severity === 'warn' ? body.severity : 'info',
+          stationName: String(body.stationName || 'API Client').trim().slice(0, 80),
+          summary,
+          targetDevice: body.targetDevice ? String(body.targetDevice).trim().slice(0, 100) : undefined,
+        })
+      : {
+          id: 'fev_offline',
+          timestampIso: new Date().toISOString(),
+          eventType,
+          severity: body.severity || 'info',
+          stationName: String(body.stationName || 'API Client').trim().slice(0, 80),
+          summary,
+          targetDevice: body.targetDevice ? String(body.targetDevice).trim().slice(0, 100) : undefined,
+        };
+
+    if (
+      body.dispatchWebhooks !== false &&
+      (ALLOWED_WEBHOOK_EVENTS as ReadonlyArray<string>).includes(eventType)
+    ) {
+      void dispatchFleetWebhooks(eventType as FleetWebhookEventType, {
+        eventId: created.id,
+        stationName: created.stationName,
+        severity: created.severity,
+        summary: created.summary,
+        targetDevice: created.targetDevice,
+      });
+    }
+
+    return res.status(201).json({ ok: true, event: created });
+  });
+
+  router.get('/webhooks', requireOptionalApiKey, (_req: Request, res: Response): any => {
+    return res.json({
+      ok: true,
+      allowedEvents: ALLOWED_WEBHOOK_EVENTS,
+      webhooks: listFleetWebhooks(),
+    });
+  });
+
+  router.post('/webhooks', requireOptionalApiKey, (req: Request, res: Response): any => {
+    const body = (req.body || {}) as {
+      name?: string;
+      url?: string;
+      events?: string[];
+      secret?: string;
+    };
+    const result = registerFleetWebhook({
+      name: String(body.name || ''),
+      url: String(body.url || ''),
+      events: Array.isArray(body.events) ? body.events : undefined,
+      secret: typeof body.secret === 'string' ? body.secret : undefined,
+    });
+    if (!result.ok) {
+      return res.status(400).json({ ok: false, error: result.error || 'Invalid webhook configuration.' });
+    }
+    return res.status(201).json({ ok: true, webhook: result.webhook });
+  });
+
+  router.delete('/webhooks/:id', requireOptionalApiKey, (req: Request, res: Response): any => {
+    const deleted = deleteFleetWebhook(req.params.id);
+    if (!deleted) {
+      return res.status(404).json({ ok: false, error: 'Webhook not found.' });
+    }
+    return res.json({ ok: true, deletedId: req.params.id });
+  });
+
+  router.post('/webhooks/:id/test', requireOptionalApiKey, async (req: Request, res: Response): Promise<any> => {
+    const testOutcome = await testFleetWebhookById(req.params.id);
+    if (!testOutcome.found) {
+      return res.status(404).json({ ok: false, error: 'Webhook not found.' });
+    }
+    return res.json({
+      ok: Boolean(testOutcome.result?.ok),
+      delivery: testOutcome.result,
+    });
+  });
+
+  // =========================================================================
+  // 15. Market Advantage Engines: Wholesale IMEI/Lock Feed, ADISA PCT Lab,
+  //     Bare-Metal USB Driver Kits & Flat Per-Bench TCO Estimator
+  // =========================================================================
+  router.get('/imei/providers', (_req: Request, res: Response): any => {
+    const providers = getImeiProviderStatuses();
+    return res.json({
+      ok: true,
+      anyConfigured: providers.some((p) => p.configured),
+      providers,
+    });
+  });
+
+  router.post('/imei/lookup', requireOptionalApiKey, async (req: Request, res: Response): Promise<any> => {
+    try {
+      const body = (req.body || {}) as {
+        imei?: unknown;
+        provider?: unknown;
+        checkType?: unknown;
+      };
+      const rawImei = String(body.imei || '').replace(/[\s-]+/g, '');
+      if (!/^\d{15}$/.test(rawImei)) {
+        return res.status(400).json({
+          ok: false,
+          code: 'INVALID_IMEI',
+          error: 'IMEI must be exactly 15 numeric digits.',
+        });
+      }
+
+      const allowedProviders: ImeiProviderId[] = ['sickw', 'imeicheck', 'gsma_device_check', 'custom_proxy'];
+      const provider: ImeiProviderId = allowedProviders.includes(body.provider as ImeiProviderId)
+        ? (body.provider as ImeiProviderId)
+        : 'sickw';
+
+      const allowedChecks: ImeiCheckType[] = ['carrier_blacklist', 'fmi_icloud', 'mdm_lock', 'full_gsma'];
+      const checkType: ImeiCheckType = allowedChecks.includes(body.checkType as ImeiCheckType)
+        ? (body.checkType as ImeiCheckType)
+        : 'carrier_blacklist';
+
+      const result = await executeWholesaleImeiLookup({
+        imei: rawImei,
+        provider,
+        checkType,
+      });
+      return res.json(result);
+    } catch (error: any) {
+      return res.status(400).json({
+        ok: false,
+        code: 'IMEI_LOOKUP_FAILED',
+        error: error?.message || 'Unable to execute IMEI lookup.',
+      });
+    }
+  });
+
+  router.get('/adisa/pct-readiness', async (_req: Request, res: Response): Promise<any> => {
+    try {
+      const authority = await deps.getVendorSigningAuthority();
+      const providers = getImeiProviderStatuses();
+      const report = buildAdisaPctReadinessSnapshot({
+        signingAuthorityKid: authority.kid,
+        recordedStagingRunsCount: stagingRunStore.length,
+        onlineAdbAgentsCount: getActiveAdbAgents().length,
+        apiKeyProtectionEnabled: Boolean((process.env.POWERSTAGE_API_KEY || '').trim()),
+        hasWholesaleImeiProvider: providers.some((p) => p.configured),
+      });
+      return res.json(report);
+    } catch (error: any) {
+      return res.status(500).json({
+        ok: false,
+        error: error?.message || 'Failed building ADISA PCT readiness report.',
+      });
+    }
+  });
+
+  router.post('/adisa/pct-dossier', requireOptionalApiKey, async (req: Request, res: Response): Promise<any> => {
+    try {
+      const body = (req.body || {}) as {
+        organizationName?: unknown;
+        contactEmail?: unknown;
+        labTarget?: unknown;
+      };
+      const organizationName = String(body.organizationName || 'PowerStage Pro Authorized Facility')
+        .trim()
+        .slice(0, 120);
+      const contactEmail = String(body.contactEmail || 'compliance@powerstage.local')
+        .trim()
+        .slice(0, 120);
+      const labTarget = String(body.labTarget || 'ADISA Research Centre (PCT Level 1–3 / R2v3 Appendix B)')
+        .trim()
+        .slice(0, 140);
+
+      const authority = await deps.getVendorSigningAuthority();
+      const providers = getImeiProviderStatuses();
+      const readiness = buildAdisaPctReadinessSnapshot({
+        signingAuthorityKid: authority.kid,
+        recordedStagingRunsCount: stagingRunStore.length,
+        onlineAdbAgentsCount: getActiveAdbAgents().length,
+        apiKeyProtectionEnabled: Boolean((process.env.POWERSTAGE_API_KEY || '').trim()),
+        hasWholesaleImeiProvider: providers.some((p) => p.configured),
+      });
+      const signedDossier = await signAdisaPctSubmissionDossier({
+        organizationName,
+        contactEmail,
+        labTarget,
+        readiness,
+        privateKey: authority.privateKey,
+        kid: authority.kid,
+      });
+      return res.status(201).json({
+        ok: true,
+        dossier: signedDossier,
+      });
+    } catch (error: any) {
+      return res.status(500).json({
+        ok: false,
+        error: error?.message || 'Failed generating ECDSA-signed ADISA PCT dossier.',
+      });
+    }
+  });
+
+  router.get('/companion/driver-kits', (req: Request, res: Response): any => {
+    const proto = (req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+    const host = req.get('x-forwarded-host') || req.get('host') || 'localhost:3000';
+    const origin = `${proto}://${host}`;
+    const platforms: NativeDriverOs[] = ['windows', 'macos', 'linux'];
+    const kits = platforms.map((osId) => {
+      const built = buildNativeDriverBootstrapKit(osId, origin);
+      return {
+        os: built.os,
+        title: built.title,
+        filename: built.filename,
+        summary: built.summary,
+        covers: built.covers,
+        installSteps: built.installSteps,
+        oneLiner: built.oneLiner,
+        sha256: built.sha256,
+        downloadUrl: `/api/v1/companion/driver-kit/${built.os}`,
+      };
+    });
+    return res.json({
+      ok: true,
+      appOrigin: origin,
+      kits,
+    });
+  });
+
+  router.get('/companion/driver-kit/:os', (req: Request, res: Response): any => {
+    const osRaw = String(req.params.os || '').toLowerCase();
+    const allowed: NativeDriverOs[] = ['windows', 'macos', 'linux'];
+    if (!allowed.includes(osRaw as NativeDriverOs)) {
+      return res.status(400).json({ ok: false, error: 'Supported OS values: windows, macos, linux.' });
+    }
+    const proto = (req.get('x-forwarded-proto') || req.protocol || 'https').split(',')[0].trim();
+    const host = req.get('x-forwarded-host') || req.get('host') || 'localhost:3000';
+    const built = buildNativeDriverBootstrapKit(osRaw as NativeDriverOs, `${proto}://${host}`);
+    res.setHeader('Content-Type', built.contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${built.filename}"`);
+    res.setHeader('X-PowerStage-SHA256', built.sha256);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.send(built.script);
+  });
+
+  router.post('/pricing/tco-estimate', (req: Request, res: Response): any => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const estimate = calculateFlatBenchTco({
+      devicesPerMonth: Number(body.devicesPerMonth),
+      benches: Number(body.benches),
+      incumbentPerDeviceUsd: Number(body.incumbentPerDeviceUsd),
+      includeMdmTool: body.includeMdmTool !== false,
+      includeFlashingTool: body.includeFlashingTool !== false,
+      includeWholesaleImeiChecks: body.includeWholesaleImeiChecks !== false,
+    });
+    return res.json(estimate);
+  });
+
+  // =========================================================================
+  // 16. Guided External Beta Tester Feedback Portal (/api/v1/beta/feedback)
+  // =========================================================================
+  router.get('/beta/feedback', (_req: Request, res: Response): any => {
+    const total = betaFeedbackStore.length;
+    const avgRating =
+      total > 0
+        ? Number((betaFeedbackStore.reduce((acc, item) => acc + item.rating, 0) / total).toFixed(2))
+        : 0;
+    const wouldPayYes = betaFeedbackStore.filter((f) => f.wouldPayFlatBench === 'yes').length;
+
+    // Mask contactEmail in public feed to protect tester PII
+    const publicReports = betaFeedbackStore.slice(0, 40).map((r) => ({
+      id: r.id,
+      submittedAtUtc: r.submittedAtUtc,
+      testerName: r.testerName,
+      shopType: r.shopType,
+      deviceTested: r.deviceTested,
+      transportUsed: r.transportUsed,
+      rating: r.rating,
+      workedWell: r.workedWell,
+      issuesFound: r.issuesFound,
+      wouldPayFlatBench: r.wouldPayFlatBench,
+      hasContact: Boolean(r.contactEmail),
+    }));
+
+    return res.json({
+      ok: true,
+      summary: {
+        totalSubmissions: total,
+        averageRating: avgRating,
+        wouldPayFlatBenchCount: wouldPayYes,
+      },
+      reports: publicReports,
+    });
+  });
+
+  router.post('/beta/feedback', (req: Request, res: Response): any => {
+    const body = (req.body || {}) as Record<string, unknown>;
+    const testerName = String(body.testerName || '').trim().slice(0, 80);
+    const deviceTested = String(body.deviceTested || '').trim().slice(0, 120);
+    const workedWell = String(body.workedWell || '').trim().slice(0, 1000);
+    const issuesFound = String(body.issuesFound || '').trim().slice(0, 1000);
+    const contactEmailRaw = String(body.contactEmail || '').trim().slice(0, 120);
+
+    if (!testerName || !deviceTested) {
+      return res.status(400).json({
+        ok: false,
+        error: 'Please enter your name/handle and the device model you tested.',
+      });
+    }
+    if (!workedWell && !issuesFound) {
+      return res.status(400).json({
+        ok: false,
+        error: 'Please share at least one note on what worked or any issue you noticed.',
+      });
+    }
+
+    const allowedShopTypes: BetaFeedbackRecord['shopType'][] = [
+      'independent_repair',
+      'refurbisher_itad',
+      'enterprise_it',
+      'individual_tester',
+    ];
+    const shopType: BetaFeedbackRecord['shopType'] = allowedShopTypes.includes(
+      body.shopType as BetaFeedbackRecord['shopType']
+    )
+      ? (body.shopType as BetaFeedbackRecord['shopType'])
+      : 'independent_repair';
+
+    const allowedTransports: BetaFeedbackRecord['transportUsed'][] = [
+      'webusb_adb',
+      'termux_otg',
+      'host_bridge_windows',
+      'host_bridge_macos',
+      'host_bridge_linux',
+      'wireless_adb',
+      'browser_only',
+    ];
+    const transportUsed: BetaFeedbackRecord['transportUsed'] = allowedTransports.includes(
+      body.transportUsed as BetaFeedbackRecord['transportUsed']
+    )
+      ? (body.transportUsed as BetaFeedbackRecord['transportUsed'])
+      : 'webusb_adb';
+
+    const rawRating = Math.round(Number(body.rating) || 5);
+    const rating = Math.max(1, Math.min(5, rawRating));
+
+    const wouldPayFlatBench: BetaFeedbackRecord['wouldPayFlatBench'] =
+      body.wouldPayFlatBench === 'yes' || body.wouldPayFlatBench === 'no'
+        ? body.wouldPayFlatBench
+        : 'maybe';
+
+    const record: BetaFeedbackRecord = {
+      id: `beta_${Date.now().toString(36)}_${bytesToBase64Url(webcrypto.getRandomValues(new Uint8Array(3))).toLowerCase()}`,
+      submittedAtUtc: new Date().toISOString(),
+      testerName,
+      shopType,
+      deviceTested,
+      transportUsed,
+      rating,
+      workedWell,
+      issuesFound,
+      wouldPayFlatBench,
+      ...(contactEmailRaw && contactEmailRaw.includes('@') ? { contactEmail: contactEmailRaw } : {}),
+    };
+
+    betaFeedbackStore.unshift(record);
+    if (betaFeedbackStore.length > MAX_BETA_FEEDBACK) {
+      betaFeedbackStore.length = MAX_BETA_FEEDBACK;
+    }
+    persistDurableBetaFeedback(betaFeedbackStore);
+
+    const hub = deps.getFleetHub?.() ?? null;
+    if (hub) {
+      hub.broadcastFleetEvent({
+        eventType: 'fleet.telemetry',
+        severity: 'info',
+        stationName: `Beta Tester (${testerName})`,
+        summary: `Beta Report (${rating}/5★) on ${deviceTested}: ${workedWell || issuesFound}`.slice(0, 240),
+        targetDevice: deviceTested,
+      });
+    }
+
+    return res.status(201).json({
+      ok: true,
+      report: {
+        id: record.id,
+        submittedAtUtc: record.submittedAtUtc,
+        testerName: record.testerName,
+        shopType: record.shopType,
+        deviceTested: record.deviceTested,
+        transportUsed: record.transportUsed,
+        rating: record.rating,
+        workedWell: record.workedWell,
+        issuesFound: record.issuesFound,
+        wouldPayFlatBench: record.wouldPayFlatBench,
+        hasContact: Boolean(record.contactEmail),
+      },
+    });
   });
 
   return router;

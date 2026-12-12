@@ -8,11 +8,7 @@ import http2 from 'node:http2';
 import dns from 'node:dns/promises';
 import net from 'node:net';
 import { createHmac, createPrivateKey, randomBytes, randomUUID, sign as nodeCryptoSign, timingSafeEqual, webcrypto } from 'node:crypto';
-import { Storage } from '@google-cloud/storage';
-import { KeyManagementServiceClient } from '@google-cloud/kms';
-import { Logging } from '@google-cloud/logging';
 import { GoogleAuth, OAuth2Client } from 'google-auth-library';
-import { google } from 'googleapis';
 
 const subtle = webcrypto.subtle;
 
@@ -225,6 +221,55 @@ function extractGoogleAuthFromRequest(req: Request): {
   };
 }
 
+async function getGoogleAccessToken(ctx: ReturnType<typeof extractGoogleAuthFromRequest>): Promise<string> {
+  if (ctx.bearerToken) return ctx.bearerToken;
+  if (ctx.googleAuth) {
+    const token = await ctx.googleAuth.getAccessToken();
+    if (token) return token;
+  }
+  throw new Error('Unable to acquire Google Cloud OAuth2 access token.');
+}
+
+async function googleRestJson<T = any>(
+  ctx: ReturnType<typeof extractGoogleAuthFromRequest>,
+  url: string,
+  init: { method?: string; body?: unknown; contentType?: string } = {}
+): Promise<T> {
+  const token = await getGoogleAccessToken(ctx);
+  const headers: Record<string, string> = {
+    Authorization: `Bearer ${token}`,
+    Accept: 'application/json',
+  };
+  let payloadBody: string | undefined;
+  if (init.body !== undefined) {
+    headers['Content-Type'] = init.contentType || 'application/json';
+    payloadBody = typeof init.body === 'string' ? init.body : JSON.stringify(init.body);
+  }
+  const resp = await fetch(url, {
+    method: init.method || 'GET',
+    headers,
+    body: payloadBody,
+    signal: AbortSignal.timeout(15000),
+  });
+  const text = await resp.text();
+  let parsed: any = {};
+  if (text) {
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      parsed = { raw: text.slice(0, 2000) };
+    }
+  }
+  if (!resp.ok) {
+    const msg = parsed?.error?.message || parsed?.error_description || `Google API HTTP ${resp.status}`;
+    const err: any = new Error(msg);
+    err.status = resp.status;
+    err.code = resp.status;
+    throw err;
+  }
+  return parsed as T;
+}
+
 function signEs256Jwt(params: {
   header: Record<string, unknown>;
   payload: Record<string, unknown>;
@@ -400,19 +445,18 @@ export function createSdkGatewayRouter() {
         return res.status(400).json({ ok: false, error: 'Valid Google Cloud Project ID is required.', code: 'INVALID_GCP_PROJECT' });
       }
 
-      const storage = ctx.serviceAccountCredentials
-        ? new Storage({ projectId: ctx.projectId, credentials: ctx.serviceAccountCredentials as any })
-        : new Storage({ projectId: ctx.projectId, authClient: ctx.oauth2Client as any });
-
       const action = body.action || 'list_buckets';
 
       if (action === 'list_buckets') {
-        const [buckets] = await storage.getBuckets({ maxResults: 30 });
-        const result = buckets.map((b) => ({
+        const resp = await googleRestJson<{ items?: Array<Record<string, any>> }>(
+          ctx,
+          `https://storage.googleapis.com/storage/v1/b?project=${encodeURIComponent(ctx.projectId)}&maxResults=30`
+        );
+        const result = (resp.items || []).map((b) => ({
           name: b.name,
-          location: b.metadata?.location || 'US',
-          storageClass: b.metadata?.storageClass || 'STANDARD',
-          timeCreated: b.metadata?.timeCreated || '',
+          location: b.location || 'US',
+          storageClass: b.storageClass || 'STANDARD',
+          timeCreated: b.timeCreated || '',
         }));
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'gcp', module: 'Cloud Storage', action, status: 200, ok: true, durationMs, target: ctx.projectId });
@@ -423,18 +467,21 @@ export function createSdkGatewayRouter() {
       if (!bucketName || !/^[a-z0-9][a-z0-9._-]{1,220}[a-z0-9]$/.test(bucketName)) {
         return res.status(400).json({ ok: false, error: 'Valid GCS bucket name is required.', code: 'INVALID_BUCKET_NAME' });
       }
-      const bucket = storage.bucket(bucketName);
 
       if (action === 'list_objects') {
-        const [files] = await bucket.getFiles({
-          prefix: typeof body.prefix === 'string' ? body.prefix.slice(0, 128) : undefined,
-          maxResults: 40,
-        });
-        const result = files.map((f) => ({
+        const prefixParam =
+          typeof body.prefix === 'string' && body.prefix
+            ? `&prefix=${encodeURIComponent(body.prefix.slice(0, 128))}`
+            : '';
+        const resp = await googleRestJson<{ items?: Array<Record<string, any>> }>(
+          ctx,
+          `https://storage.googleapis.com/storage/v1/b/${encodeURIComponent(bucketName)}/o?maxResults=40${prefixParam}`
+        );
+        const result = (resp.items || []).map((f) => ({
           name: f.name,
-          size: Number(f.metadata?.size || 0),
-          contentType: f.metadata?.contentType || 'application/octet-stream',
-          updated: f.metadata?.updated || '',
+          size: Number(f.size || 0),
+          contentType: f.contentType || 'application/octet-stream',
+          updated: f.updated || '',
         }));
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'gcp', module: 'Cloud Storage', action, status: 200, ok: true, durationMs, target: bucketName });
@@ -455,10 +502,11 @@ export function createSdkGatewayRouter() {
           null,
           2
         );
-        await bucket.file(safeObjectName).save(content, {
-          contentType: 'application/json',
-          resumable: false,
-        });
+        await googleRestJson(
+          ctx,
+          `https://storage.googleapis.com/upload/storage/v1/b/${encodeURIComponent(bucketName)}/o?uploadType=media&name=${encodeURIComponent(safeObjectName)}`,
+          { method: 'POST', body: content, contentType: 'application/json' }
+        );
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'gcp', module: 'Cloud Storage', action, status: 200, ok: true, durationMs, target: `${bucketName}/${safeObjectName}` });
         return res.json({
@@ -518,16 +566,15 @@ export function createSdkGatewayRouter() {
         return res.status(400).json({ ok: false, error: 'Invalid KMS location ID.' });
       }
 
-      const kmsClient = ctx.serviceAccountCredentials
-        ? new KeyManagementServiceClient({ projectId: ctx.projectId, credentials: ctx.serviceAccountCredentials as any, fallback: 'rest' })
-        : new KeyManagementServiceClient({ projectId: ctx.projectId, authClient: ctx.oauth2Client as any, fallback: 'rest' });
-
       const action = body.action || 'list_keyrings';
       const parent = `projects/${ctx.projectId}/locations/${locationId}`;
 
       if (action === 'list_keyrings') {
-        const [keyRings] = await kmsClient.listKeyRings({ parent, pageSize: 30 });
-        const result = keyRings.map((kr) => ({ name: kr.name, createTime: kr.createTime }));
+        const resp = await googleRestJson<{ keyRings?: Array<Record<string, any>> }>(
+          ctx,
+          `https://cloudkms.googleapis.com/v1/${parent}/keyRings?pageSize=30`
+        );
+        const result = (resp.keyRings || []).map((kr) => ({ name: kr.name, createTime: kr.createTime }));
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'gcp', module: 'Cloud KMS', action, status: 200, ok: true, durationMs, target: parent });
         return res.json({ ok: true, action, durationMs, data: result });
@@ -540,8 +587,11 @@ export function createSdkGatewayRouter() {
 
       if (action === 'list_keys') {
         const krPath = `${parent}/keyRings/${keyRingId}`;
-        const [keys] = await kmsClient.listCryptoKeys({ parent: krPath, pageSize: 30 });
-        const result = keys.map((k) => ({
+        const resp = await googleRestJson<{ cryptoKeys?: Array<Record<string, any>> }>(
+          ctx,
+          `https://cloudkms.googleapis.com/v1/${krPath}/cryptoKeys?pageSize=30`
+        );
+        const result = (resp.cryptoKeys || []).map((k) => ({
           name: k.name,
           purpose: k.purpose,
           algorithm: k.versionTemplate?.algorithm,
@@ -560,13 +610,15 @@ export function createSdkGatewayRouter() {
         const keyVersionName = `${parent}/keyRings/${keyRingId}/cryptoKeys/${cryptoKeyId}/cryptoKeyVersions/${version}`;
         const rawPayload = String(body.payloadText || `PowerStage-Attestation-${new Date().toISOString()}`);
         const digestBuf = Buffer.from(await subtle.digest('SHA-256', new TextEncoder().encode(rawPayload)));
-        const [signResponse] = await kmsClient.asymmetricSign({
-          name: keyVersionName,
-          digest: { sha256: digestBuf },
-        });
-        const sigBase64 = signResponse.signature
-          ? Buffer.from(signResponse.signature as Uint8Array).toString('base64')
-          : '';
+        const signResponse = await googleRestJson<{ signature?: string; verifiedDigestCrc32c?: boolean }>(
+          ctx,
+          `https://cloudkms.googleapis.com/v1/${keyVersionName}:asymmetricSign`,
+          {
+            method: 'POST',
+            body: { digest: { sha256: digestBuf.toString('base64') } },
+          }
+        );
+        const sigBase64 = typeof signResponse.signature === 'string' ? signResponse.signature : '';
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'gcp', module: 'Cloud KMS', action, status: 200, ok: true, durationMs, target: keyVersionName });
         return res.json({
@@ -621,23 +673,29 @@ export function createSdkGatewayRouter() {
         return res.status(400).json({ ok: false, error: 'Valid Google Cloud Project ID is required.', code: 'INVALID_GCP_PROJECT' });
       }
 
-      const logging = ctx.serviceAccountCredentials
-        ? new Logging({ projectId: ctx.projectId, credentials: ctx.serviceAccountCredentials as any })
-        : new Logging({ projectId: ctx.projectId, authClient: ctx.oauth2Client as any });
-
       const action = body.action || 'list_entries';
 
       if (action === 'list_entries') {
-        const [entries] = await logging.getEntries({
-          filter: typeof body.filter === 'string' && body.filter.trim() ? body.filter.trim().slice(0, 400) : undefined,
-          pageSize: 25,
-          orderBy: 'timestamp desc',
-        });
-        const result = entries.map((e) => ({
-          timestamp: e.metadata?.timestamp,
-          severity: e.metadata?.severity || 'DEFAULT',
-          logName: e.metadata?.logName,
-          data: e.data,
+        const resp = await googleRestJson<{ entries?: Array<Record<string, any>> }>(
+          ctx,
+          'https://logging.googleapis.com/v2/entries:list',
+          {
+            method: 'POST',
+            body: {
+              resourceNames: [`projects/${ctx.projectId}`],
+              ...(typeof body.filter === 'string' && body.filter.trim()
+                ? { filter: body.filter.trim().slice(0, 400) }
+                : {}),
+              pageSize: 25,
+              orderBy: 'timestamp desc',
+            },
+          }
+        );
+        const result = (resp.entries || []).map((e) => ({
+          timestamp: e.timestamp,
+          severity: e.severity || 'DEFAULT',
+          logName: e.logName,
+          data: e.jsonPayload ?? e.textPayload ?? e.protoPayload ?? null,
         }));
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'gcp', module: 'Cloud Logging', action, status: 200, ok: true, durationMs, target: ctx.projectId });
@@ -648,19 +706,27 @@ export function createSdkGatewayRouter() {
         const logId = String(body.logName || 'powerstage-fleet-audit')
           .replace(/[^a-zA-Z0-9_.-]/g, '-')
           .slice(0, 80);
-        const log = logging.log(logId);
-        const entry = log.entry(
+        await googleRestJson(
+          ctx,
+          'https://logging.googleapis.com/v2/entries:write',
           {
-            resource: { type: 'global' },
-            severity: body.severity || 'INFO',
-          },
-          {
-            source: 'PowerStage Pro sdk.oem',
-            recordedAtIso: new Date().toISOString(),
-            ...(body.payload || {}),
+            method: 'POST',
+            body: {
+              logName: `projects/${ctx.projectId}/logs/${encodeURIComponent(logId)}`,
+              resource: { type: 'global' },
+              entries: [
+                {
+                  severity: body.severity || 'INFO',
+                  jsonPayload: {
+                    source: 'PowerStage Pro sdk.oem',
+                    recordedAtIso: new Date().toISOString(),
+                    ...(body.payload || {}),
+                  },
+                },
+              ],
+            },
           }
         );
-        await log.write(entry);
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'gcp', module: 'Cloud Logging', action, status: 200, ok: true, durationMs, target: logId });
         return res.json({ ok: true, action, projectId: ctx.projectId, logName: logId, durationMs });
@@ -704,43 +770,41 @@ export function createSdkGatewayRouter() {
         return res.status(400).json({ ok: false, error: 'Valid Google Cloud Project ID is required.', code: 'INVALID_GCP_PROJECT' });
       }
 
-      const auth = (ctx.googleAuth || ctx.oauth2Client) as any;
       const action = body.action || 'list_service_accounts';
 
       if (action === 'list_service_accounts') {
-        const iam = google.iam({ version: 'v1', auth });
-        const resp = await iam.projects.serviceAccounts.list({
-          name: `projects/${ctx.projectId}`,
-          pageSize: 30,
-        });
+        const data = await googleRestJson<{ accounts?: unknown[] }>(
+          ctx,
+          `https://iam.googleapis.com/v1/projects/${encodeURIComponent(ctx.projectId)}/serviceAccounts?pageSize=30`
+        );
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'gcp', module: 'Cloud IAM', action, status: 200, ok: true, durationMs, target: ctx.projectId });
-        return res.json({ ok: true, action, projectId: ctx.projectId, durationMs, data: resp.data.accounts || [] });
+        return res.json({ ok: true, action, projectId: ctx.projectId, durationMs, data: data.accounts || [] });
       }
-
-      const crm = google.cloudresourcemanager({ version: 'v3', auth });
 
       if (action === 'test_permissions') {
         const perms = Array.isArray(body.permissions) && body.permissions.length > 0
           ? body.permissions.slice(0, 20).map((p) => String(p))
           : ['storage.buckets.list', 'cloudkms.keyRings.list', 'logging.logEntries.list', 'iam.serviceAccounts.list'];
-        const resp = await crm.projects.testIamPermissions({
-          resource: `projects/${ctx.projectId}`,
-          requestBody: { permissions: perms },
-        });
+        const data = await googleRestJson(
+          ctx,
+          `https://cloudresourcemanager.googleapis.com/v3/projects/${encodeURIComponent(ctx.projectId)}:testIamPermissions`,
+          { method: 'POST', body: { permissions: perms } }
+        );
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'gcp', module: 'Cloud IAM', action, status: 200, ok: true, durationMs, target: ctx.projectId });
-        return res.json({ ok: true, action, projectId: ctx.projectId, durationMs, data: resp.data });
+        return res.json({ ok: true, action, projectId: ctx.projectId, durationMs, data });
       }
 
       if (action === 'get_policy') {
-        const resp = await crm.projects.getIamPolicy({
-          resource: `projects/${ctx.projectId}`,
-          requestBody: {},
-        });
+        const data = await googleRestJson(
+          ctx,
+          `https://cloudresourcemanager.googleapis.com/v3/projects/${encodeURIComponent(ctx.projectId)}:getIamPolicy`,
+          { method: 'POST', body: {} }
+        );
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'gcp', module: 'Cloud IAM', action, status: 200, ok: true, durationMs, target: ctx.projectId });
-        return res.json({ ok: true, action, projectId: ctx.projectId, durationMs, data: resp.data });
+        return res.json({ ok: true, action, projectId: ctx.projectId, durationMs, data });
       }
 
       return res.status(400).json({ ok: false, error: `Unsupported Cloud IAM action "${action}".` });
@@ -1069,8 +1133,7 @@ export function createSdkGatewayRouter() {
         });
       }
 
-      const auth = (ctx.googleAuth || ctx.oauth2Client) as any;
-      const am = google.androidmanagement({ version: 'v1', auth });
+      const AM_BASE = 'https://androidmanagement.googleapis.com/v1';
       const action = body.action || 'list_enterprises';
 
       if (action === 'create_signup_url') {
@@ -1088,10 +1151,14 @@ export function createSdkGatewayRouter() {
             callbackUrl = parsedCb.toString();
           }
         }
-        const resp = await am.signupUrls.create({ projectId, callbackUrl });
+        const data = await googleRestJson(
+          ctx,
+          `${AM_BASE}/signupUrls?projectId=${encodeURIComponent(projectId)}&callbackUrl=${encodeURIComponent(callbackUrl)}`,
+          { method: 'POST', body: {} }
+        );
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'google_android', module: 'Android Management EMM', action, status: 200, ok: true, durationMs, target: projectId });
-        return res.json({ ok: true, action, projectId, callbackUrl, durationMs, data: resp.data });
+        return res.json({ ok: true, action, projectId, callbackUrl, durationMs, data });
       }
 
       if (action === 'create_enterprise') {
@@ -1105,16 +1172,14 @@ export function createSdkGatewayRouter() {
         if (!signupUrlName.startsWith('signupUrls/') || !enterpriseToken) {
           return res.status(400).json({ ok: false, error: 'signupUrlName ("signupUrls/...") and enterpriseToken are required to bind an Enterprise.' });
         }
-        const resp = await am.enterprises.create({
-          projectId,
-          signupUrlName,
-          enterpriseToken,
-          agreementAccepted: true,
-          requestBody: { enterpriseDisplayName },
-        });
+        const data = await googleRestJson<{ name?: string }>(
+          ctx,
+          `${AM_BASE}/enterprises?projectId=${encodeURIComponent(projectId)}&signupUrlName=${encodeURIComponent(signupUrlName)}&enterpriseToken=${encodeURIComponent(enterpriseToken)}&agreementAccepted=true`,
+          { method: 'POST', body: { enterpriseDisplayName } }
+        );
         const durationMs = Date.now() - started;
-        recordSdkAudit({ vendor: 'google_android', module: 'Android Management EMM', action, status: 200, ok: true, durationMs, target: resp.data.name || projectId });
-        return res.json({ ok: true, action, durationMs, data: resp.data });
+        recordSdkAudit({ vendor: 'google_android', module: 'Android Management EMM', action, status: 200, ok: true, durationMs, target: data.name || projectId });
+        return res.json({ ok: true, action, durationMs, data });
       }
 
       if (action === 'list_enterprises') {
@@ -1122,10 +1187,13 @@ export function createSdkGatewayRouter() {
         if (!projectId) {
           return res.status(400).json({ ok: false, error: 'Google Cloud Project ID is required to list EMM enterprises.' });
         }
-        const resp = await am.enterprises.list({ projectId, pageSize: 25 });
+        const data = await googleRestJson(
+          ctx,
+          `${AM_BASE}/enterprises?projectId=${encodeURIComponent(projectId)}&pageSize=25`
+        );
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'google_android', module: 'Android Management EMM', action, status: 200, ok: true, durationMs, target: projectId });
-        return res.json({ ok: true, action, durationMs, data: resp.data });
+        return res.json({ ok: true, action, durationMs, data });
       }
 
       const enterprise = String(body.enterpriseId || '').trim();
@@ -1138,17 +1206,17 @@ export function createSdkGatewayRouter() {
       }
 
       if (action === 'get_enterprise') {
-        const resp = await am.enterprises.get({ name: enterprise });
+        const data = await googleRestJson(ctx, `${AM_BASE}/${enterprise}`);
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'google_android', module: 'Android Management EMM', action, status: 200, ok: true, durationMs, target: enterprise });
-        return res.json({ ok: true, action, durationMs, data: resp.data });
+        return res.json({ ok: true, action, durationMs, data });
       }
 
       if (action === 'list_policies') {
-        const resp = await am.enterprises.policies.list({ parent: enterprise, pageSize: 30 });
+        const data = await googleRestJson(ctx, `${AM_BASE}/${enterprise}/policies?pageSize=30`);
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'google_android', module: 'Android Management EMM', action, status: 200, ok: true, durationMs, target: enterprise });
-        return res.json({ ok: true, action, durationMs, data: resp.data });
+        return res.json({ ok: true, action, durationMs, data });
       }
 
       if (action === 'get_policy') {
@@ -1156,10 +1224,10 @@ export function createSdkGatewayRouter() {
         if (!fullPolicy) {
           return res.status(400).json({ ok: false, error: 'Valid policy ID or path is required.' });
         }
-        const resp = await am.enterprises.policies.get({ name: fullPolicy });
+        const data = await googleRestJson(ctx, `${AM_BASE}/${fullPolicy}`);
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'google_android', module: 'Android Management EMM', action, status: 200, ok: true, durationMs, target: fullPolicy });
-        return res.json({ ok: true, action, durationMs, data: resp.data });
+        return res.json({ ok: true, action, durationMs, data });
       }
 
       if (action === 'patch_policy') {
@@ -1167,13 +1235,13 @@ export function createSdkGatewayRouter() {
         if (!fullPolicy || !body.policyJson || typeof body.policyJson !== 'object' || Array.isArray(body.policyJson)) {
           return res.status(400).json({ ok: false, error: 'Valid policyName and JSON policy object are required.' });
         }
-        const resp = await am.enterprises.policies.patch({
-          name: fullPolicy,
-          requestBody: body.policyJson as any,
+        const data = await googleRestJson(ctx, `${AM_BASE}/${fullPolicy}`, {
+          method: 'PATCH',
+          body: body.policyJson,
         });
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'google_android', module: 'Android Management EMM', action, status: 200, ok: true, durationMs, target: fullPolicy });
-        return res.json({ ok: true, action, durationMs, data: resp.data });
+        return res.json({ ok: true, action, durationMs, data });
       }
 
       if (action === 'delete_policy') {
@@ -1181,17 +1249,17 @@ export function createSdkGatewayRouter() {
         if (!fullPolicy) {
           return res.status(400).json({ ok: false, error: 'Valid policy ID or path is required to delete.' });
         }
-        const resp = await am.enterprises.policies.delete({ name: fullPolicy });
+        const data = await googleRestJson(ctx, `${AM_BASE}/${fullPolicy}`, { method: 'DELETE' });
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'google_android', module: 'Android Management EMM', action, status: 200, ok: true, durationMs, target: fullPolicy });
-        return res.json({ ok: true, action, durationMs, data: resp.data });
+        return res.json({ ok: true, action, durationMs, data });
       }
 
       if (action === 'list_enrollment_tokens') {
-        const resp = await am.enterprises.enrollmentTokens.list({ parent: enterprise, pageSize: 50 });
+        const data = await googleRestJson(ctx, `${AM_BASE}/${enterprise}/enrollmentTokens?pageSize=50`);
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'google_android', module: 'Android Management EMM', action, status: 200, ok: true, durationMs, target: enterprise });
-        return res.json({ ok: true, action, durationMs, data: resp.data });
+        return res.json({ ok: true, action, durationMs, data });
       }
 
       if (action === 'create_enrollment_token') {
@@ -1203,9 +1271,9 @@ export function createSdkGatewayRouter() {
             ? body.allowPersonalUsage
             : 'PERSONAL_USAGE_ALLOWED';
 
-        const resp = await am.enterprises.enrollmentTokens.create({
-          parent: enterprise,
-          requestBody: {
+        const data = await googleRestJson(ctx, `${AM_BASE}/${enterprise}/enrollmentTokens`, {
+          method: 'POST',
+          body: {
             duration: `${durationSec}s`,
             ...(normalizedPolicy ? { policyName: normalizedPolicy } : {}),
             allowPersonalUsage: allowPersonal,
@@ -1217,7 +1285,7 @@ export function createSdkGatewayRouter() {
         });
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'google_android', module: 'Android Management EMM', action, status: 200, ok: true, durationMs, target: normalizedPolicy || enterprise });
-        return res.json({ ok: true, action, durationMs, data: resp.data });
+        return res.json({ ok: true, action, durationMs, data });
       }
 
       if (action === 'delete_enrollment_token') {
@@ -1228,17 +1296,17 @@ export function createSdkGatewayRouter() {
         if (!/^enterprises\/[a-zA-Z0-9_-]+\/enrollmentTokens\/[a-zA-Z0-9_-]+$/.test(fullTok)) {
           return res.status(400).json({ ok: false, error: 'Valid enrollmentToken resource name is required.' });
         }
-        const resp = await am.enterprises.enrollmentTokens.delete({ name: fullTok });
+        const data = await googleRestJson(ctx, `${AM_BASE}/${fullTok}`, { method: 'DELETE' });
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'google_android', module: 'Android Management EMM', action, status: 200, ok: true, durationMs, target: fullTok });
-        return res.json({ ok: true, action, durationMs, data: resp.data });
+        return res.json({ ok: true, action, durationMs, data });
       }
 
       if (action === 'list_devices') {
-        const resp = await am.enterprises.devices.list({ parent: enterprise, pageSize: 50 });
+        const data = await googleRestJson(ctx, `${AM_BASE}/${enterprise}/devices?pageSize=50`);
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'google_android', module: 'Android Management EMM', action, status: 200, ok: true, durationMs, target: enterprise });
-        return res.json({ ok: true, action, durationMs, data: resp.data });
+        return res.json({ ok: true, action, durationMs, data });
       }
 
       if (action === 'get_device') {
@@ -1246,10 +1314,10 @@ export function createSdkGatewayRouter() {
         if (!devName || !/^enterprises\/[a-zA-Z0-9_-]+\/devices\/[a-zA-Z0-9_-]+$/.test(devName)) {
           return res.status(400).json({ ok: false, error: 'Device name must match "enterprises/<id>/devices/<deviceId>".' });
         }
-        const resp = await am.enterprises.devices.get({ name: devName });
+        const data = await googleRestJson(ctx, `${AM_BASE}/${devName}`);
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'google_android', module: 'Android Management EMM', action, status: 200, ok: true, durationMs, target: devName });
-        return res.json({ ok: true, action, durationMs, data: resp.data });
+        return res.json({ ok: true, action, durationMs, data });
       }
 
       if (action === 'patch_device') {
@@ -1275,14 +1343,14 @@ export function createSdkGatewayRouter() {
         if (maskFields.length === 0) {
           return res.status(400).json({ ok: false, error: 'Provide policyName or deviceState to patch device.' });
         }
-        const resp = await am.enterprises.devices.patch({
-          name: devName,
-          updateMask: maskFields.join(','),
-          requestBody: requestBody as any,
-        });
+        const data = await googleRestJson(
+          ctx,
+          `${AM_BASE}/${devName}?updateMask=${encodeURIComponent(maskFields.join(','))}`,
+          { method: 'PATCH', body: requestBody }
+        );
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'google_android', module: 'Android Management EMM', action, status: 200, ok: true, durationMs, target: devName });
-        return res.json({ ok: true, action, durationMs, data: resp.data });
+        return res.json({ ok: true, action, durationMs, data });
       }
 
       if (action === 'issue_device_command') {
@@ -1310,13 +1378,13 @@ export function createSdkGatewayRouter() {
           };
         }
 
-        const resp = await am.enterprises.devices.issueCommand({
-          name: devName,
-          requestBody: commandBody as any,
+        const data = await googleRestJson(ctx, `${AM_BASE}/${devName}:issueCommand`, {
+          method: 'POST',
+          body: commandBody,
         });
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'google_android', module: 'Android Management EMM', action: `${action}:${cmdType}`, status: 200, ok: true, durationMs, target: devName });
-        return res.json({ ok: true, action, durationMs, data: resp.data });
+        return res.json({ ok: true, action, durationMs, data });
       }
 
       return res.status(400).json({ ok: false, error: `Unsupported EMM action "${action}".` });
@@ -1488,15 +1556,14 @@ export function createSdkGatewayRouter() {
         });
       }
 
-      const auth = (ctx.googleAuth || ctx.oauth2Client) as any;
-      const zte = google.androiddeviceprovisioning({ version: 'v1', auth });
+      const ZTE_BASE = 'https://androiddeviceprovisioning.googleapis.com/v1';
       const action = body.action || 'list_customers';
 
       if (action === 'list_customers') {
-        const resp = await zte.customers.list({ pageSize: 25 });
+        const data = await googleRestJson(ctx, `${ZTE_BASE}/customers?pageSize=25`);
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'google_android', module: 'Zero-Touch ZTE', action, status: 200, ok: true, durationMs, target: 'customers' });
-        return res.json({ ok: true, action, durationMs, data: resp.data });
+        return res.json({ ok: true, action, durationMs, data });
       }
 
       const partnerId = String(body.partnerId || '').replace(/[^0-9]/g, '');
@@ -1505,16 +1572,16 @@ export function createSdkGatewayRouter() {
       }
 
       if (action === 'list_vendors') {
-        const resp = await zte.partners.vendors.list({ parent: `partners/${partnerId}` });
+        const data = await googleRestJson(ctx, `${ZTE_BASE}/partners/${partnerId}/vendors`);
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'google_android', module: 'Zero-Touch ZTE', action, status: 200, ok: true, durationMs, target: `partners/${partnerId}` });
-        return res.json({ ok: true, action, durationMs, data: resp.data });
+        return res.json({ ok: true, action, durationMs, data });
       }
 
       if (action === 'find_devices') {
-        const resp = await zte.partners.devices.findByIdentifier({
-          partnerId,
-          requestBody: {
+        const data = await googleRestJson(ctx, `${ZTE_BASE}/partners/${partnerId}/devices:findByIdentifier`, {
+          method: 'POST',
+          body: {
             deviceIdentifier: {
               ...(body.imei ? { imei: String(body.imei).trim() } : {}),
               ...(body.serialNumber ? { serialNumber: String(body.serialNumber).trim() } : {}),
@@ -1524,7 +1591,7 @@ export function createSdkGatewayRouter() {
         });
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'google_android', module: 'Zero-Touch ZTE', action, status: 200, ok: true, durationMs, target: body.imei || body.serialNumber || partnerId });
-        return res.json({ ok: true, action, durationMs, data: resp.data });
+        return res.json({ ok: true, action, durationMs, data });
       }
 
       if (action === 'claim_device') {
@@ -1532,9 +1599,9 @@ export function createSdkGatewayRouter() {
         if (!customerId) {
           return res.status(400).json({ ok: false, error: 'Numeric Zero-Touch customerId is required to claim hardware.' });
         }
-        const resp = await zte.partners.devices.claim({
-          partnerId,
-          requestBody: {
+        const data = await googleRestJson(ctx, `${ZTE_BASE}/partners/${partnerId}/devices:claim`, {
+          method: 'POST',
+          body: {
             customerId,
             sectionType: 'SECTION_TYPE_ZERO_TOUCH',
             deviceIdentifier: {
@@ -1546,7 +1613,7 @@ export function createSdkGatewayRouter() {
         });
         const durationMs = Date.now() - started;
         recordSdkAudit({ vendor: 'google_android', module: 'Zero-Touch ZTE', action, status: 200, ok: true, durationMs, target: body.imei || body.serialNumber || customerId });
-        return res.json({ ok: true, action, durationMs, data: resp.data });
+        return res.json({ ok: true, action, durationMs, data });
       }
 
       if (action === 'batch_claim_devices') {
@@ -1579,25 +1646,29 @@ export function createSdkGatewayRouter() {
             continue;
           }
           try {
-            const claimResp = await zte.partners.devices.claim({
-              partnerId,
-              requestBody: {
-                customerId,
-                sectionType: 'SECTION_TYPE_ZERO_TOUCH',
-                deviceIdentifier: {
-                  ...(imei ? { imei } : {}),
-                  ...(serialNumber ? { serialNumber } : {}),
-                  ...(manufacturer ? { manufacturer } : {}),
+            const claimData = await googleRestJson<{ deviceId?: string; deviceName?: string }>(
+              ctx,
+              `${ZTE_BASE}/partners/${partnerId}/devices:claim`,
+              {
+                method: 'POST',
+                body: {
+                  customerId,
+                  sectionType: 'SECTION_TYPE_ZERO_TOUCH',
+                  deviceIdentifier: {
+                    ...(imei ? { imei } : {}),
+                    ...(serialNumber ? { serialNumber } : {}),
+                    ...(manufacturer ? { manufacturer } : {}),
+                  },
                 },
-              },
-            });
+              }
+            );
             results.push({
               index: i,
               identifier,
               ok: true,
               status: 200,
-              deviceId: claimResp.data.deviceId || undefined,
-              deviceName: claimResp.data.deviceName || undefined,
+              deviceId: claimData.deviceId || undefined,
+              deviceName: claimData.deviceName || undefined,
             });
           } catch (claimErr: any) {
             results.push({
@@ -2731,25 +2802,27 @@ export function createSdkGatewayRouter() {
           code: 'MISSING_GOOGLE_AUTH',
         });
       }
-      const auth = (ctx.googleAuth || ctx.oauth2Client) as any;
-      const am = google.androidmanagement({ version: 'v1', auth });
       const allowPersonal =
         body.allowPersonalUsage === 'PERSONAL_USAGE_DISALLOWED' ||
         body.allowPersonalUsage === 'PERSONAL_USAGE_DISALLOWED_USERLESS'
           ? body.allowPersonalUsage
           : 'PERSONAL_USAGE_ALLOWED';
-      const amResp = await am.enterprises.enrollmentTokens.create({
-        parent: enterpriseNameClean,
-        requestBody: {
-          duration: `${Math.min(Math.max(ttlHours * 3600, 60), 7776000)}s`,
-          ...(normalizedPolicyName ? { policyName: normalizedPolicyName } : {}),
-          allowPersonalUsage: allowPersonal,
-          ...(typeof body.oneTimeOnly === 'boolean' ? { oneTimeOnly: body.oneTimeOnly } : {}),
-        },
-      });
-      liveAmapiTokenValue = amResp.data.value || undefined;
-      liveAmapiTokenName = amResp.data.name || undefined;
-      liveAmapiQrCode = amResp.data.qrCode || undefined;
+      const amData = await googleRestJson<{ value?: string; name?: string; qrCode?: string }>(
+        ctx,
+        `https://androidmanagement.googleapis.com/v1/${enterpriseNameClean}/enrollmentTokens`,
+        {
+          method: 'POST',
+          body: {
+            duration: `${Math.min(Math.max(ttlHours * 3600, 60), 7776000)}s`,
+            ...(normalizedPolicyName ? { policyName: normalizedPolicyName } : {}),
+            allowPersonalUsage: allowPersonal,
+            ...(typeof body.oneTimeOnly === 'boolean' ? { oneTimeOnly: body.oneTimeOnly } : {}),
+          },
+        }
+      );
+      liveAmapiTokenValue = amData.value || undefined;
+      liveAmapiTokenName = amData.name || undefined;
+      liveAmapiQrCode = amData.qrCode || undefined;
     }
 
     const id = `mdmact_${Date.now().toString(36)}_${randomBytes(3).toString('hex')}`;
@@ -3096,25 +3169,26 @@ export function createSdkGatewayRouter() {
         if (!/^enterprises\/[a-zA-Z0-9_-]{3,80}$/.test(enterprise)) {
           return res.status(400).json({ ok: false, error: 'Valid enterpriseId ("enterprises/<id>") is required.' });
         }
-        const auth = (ctx.googleAuth || ctx.oauth2Client) as any;
-        const am = google.androidmanagement({ version: 'v1', auth });
         if (devName && /^enterprises\/[a-zA-Z0-9_-]+\/devices\/[a-zA-Z0-9_-]+$/.test(devName)) {
-          const cmdResp = await am.enterprises.devices.issueCommand({
-            name: devName,
-            requestBody: { type: 'LOCK' },
-          });
-          upstreamResult = cmdResp.data;
+          upstreamResult = await googleRestJson(
+            ctx,
+            `https://androidmanagement.googleapis.com/v1/${devName}:issueCommand`,
+            { method: 'POST', body: { type: 'LOCK' } }
+          );
         } else {
           const normalizedPol = normalizeAmapiPolicyResource(enterprise, found.policyName);
-          const tokenResp = await am.enterprises.enrollmentTokens.create({
-            parent: enterprise,
-            requestBody: {
-              duration: '3600s',
-              ...(normalizedPol ? { policyName: normalizedPol } : {}),
-              allowPersonalUsage: 'PERSONAL_USAGE_ALLOWED',
-            },
-          });
-          upstreamResult = tokenResp.data;
+          upstreamResult = await googleRestJson(
+            ctx,
+            `https://androidmanagement.googleapis.com/v1/${enterprise}/enrollmentTokens`,
+            {
+              method: 'POST',
+              body: {
+                duration: '3600s',
+                ...(normalizedPol ? { policyName: normalizedPol } : {}),
+                allowPersonalUsage: 'PERSONAL_USAGE_ALLOWED',
+              },
+            }
+          );
         }
       } else if (channel === 'samsung_kme_push') {
         const knoxToken = sanitizeActivationText(body.knoxAccessToken || process.env.KNOX_ACCESS_TOKEN || '', 2048);
@@ -3287,9 +3361,11 @@ export function createSdkGatewayRouter() {
       try {
         const ctx = extractGoogleAuthFromRequest(req);
         if (ctx.mode !== 'none') {
-          const auth = (ctx.googleAuth || ctx.oauth2Client) as any;
-          const am = google.androidmanagement({ version: 'v1', auth });
-          await am.enterprises.enrollmentTokens.delete({ name: String(body.tokenName).trim() });
+          await googleRestJson(
+            ctx,
+            `https://androidmanagement.googleapis.com/v1/${String(body.tokenName).trim()}`,
+            { method: 'DELETE' }
+          );
         }
       } catch {
         // Proceed with local ledger revocation even if AMAPI token already expired

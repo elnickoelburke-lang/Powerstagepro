@@ -17,9 +17,13 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  ClipboardCheck,
   Cpu,
   Home,
   Layers,
+  LayoutGrid,
+  Maximize2,
+  Minimize2,
   Monitor,
   Moon,
   PanelLeftClose,
@@ -28,6 +32,7 @@ import {
   Radar,
   Radio,
   RefreshCw,
+  Rocket,
   RotateCcw,
   Search,
   ShieldCheck,
@@ -46,6 +51,7 @@ import {
 import type { OEMProfile, TelemetryEvent } from '../types';
 import type { TabKey } from './TopNav';
 import {
+  ALL_WORKSPACE_TOOLS,
   WORKSPACE_GROUPS,
   findGroupForTab,
   findToolEntry,
@@ -109,7 +115,17 @@ import {
   buildWow64SubsystemAuditCommand,
 } from '../utils/windowsHostShortcuts';
 import { OsiSevenLayerScannerPrompt } from './OsiSevenLayerScannerPrompt';
-import { CommercialLaunchModal } from './CommercialLaunchModal';
+import { CommercialLaunchModal, type CommercialTab } from './CommercialLaunchModal';
+import { CommercialStorefrontModal } from './CommercialStorefrontModal';
+import { WorkshopOperationsModal, type WorkshopOpsTab } from './WorkshopOperationsModal';
+import { AllFeaturesMenuView, type QuickModalMenuAction } from './AllFeaturesMenuView';
+import {
+  classifyHardwareCommand,
+  diagnoseHardwareFailure,
+  type HardwareCommandRiskAssessment,
+  type HardwareRecoveryPlaybook,
+} from '../utils/hardwareSafetyGuard';
+import { recordDualOperationalAudit } from '../utils/operationalAuditSync';
 
 type QuickShellLane = Extract<CommandPlane, 'powershell' | 'adb' | 'serial' | 'auto'>;
 type DockTab = 'shell' | 'stream' | 'channels';
@@ -510,6 +526,7 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
   };
 
   const [desktopRailCollapsed, setDesktopRailCollapsed] = useState(false);
+  const [stageFullScreen, setStageFullScreen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [railFilter, setRailFilter] = useState<RailFilterMode>('all');
   const [expandedGroups, setExpandedGroups] = useState<Record<CategoryRowId, boolean>>({
@@ -545,9 +562,29 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
   const [quickShellHistory, setQuickShellHistory] = useState<string[]>([]);
   const [quickShellHistIdx, setQuickShellHistIdx] = useState(-1);
   const [quickShellOutput, setQuickShellOutput] = useState<DualPlaneCommandResult | null>(null);
+  const [pendingDestructiveCmd, setPendingDestructiveCmd] = useState<{
+    cmd: string;
+    lane: QuickShellLane;
+    risk: HardwareCommandRiskAssessment;
+  } | null>(null);
+  const [quickShellRecovery, setQuickShellRecovery] = useState<HardwareRecoveryPlaybook | null>(null);
   const [channelBusyMsg, setChannelBusyMsg] = useState<string | null>(null);
   const [osiScannerOpen, setOsiScannerOpen] = useState(false);
   const [commercialModalOpen, setCommercialModalOpen] = useState(false);
+  const [commercialModalTab, setCommercialModalTab] = useState<CommercialTab>('installers');
+  const [storefrontOpen, setStorefrontOpen] = useState<boolean>(() => {
+    if (typeof window === 'undefined') return false;
+    const params = new URLSearchParams(window.location.search);
+    return params.get('beta') === '1' || params.get('preview') === 'storefront';
+  });
+  const [storefrontSection, setStorefrontSection] = useState<'storefront' | 'beta'>(() => {
+    if (typeof window === 'undefined') return 'storefront';
+    const params = new URLSearchParams(window.location.search);
+    return params.get('beta') === '1' ? 'beta' : 'storefront';
+  });
+  const [workshopOpsOpen, setWorkshopOpsOpen] = useState(false);
+  const [workshopOpsTab, setWorkshopOpsTab] = useState<WorkshopOpsTab>('audit');
+  const [workshopRecoveryError, setWorkshopRecoveryError] = useState('');
   const [commercialProductionMode, setCommercialProductionMode] = useState<boolean>(() =>
     loadCommercialProductionMode()
   );
@@ -574,12 +611,54 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
     const unsubBridge = unifiedConsoleBridge.subscribe(setBridgeSnap);
     const unsubStream = unifiedSystemStream.subscribe(setStreamEvents);
     const unsubBrain = singleStreamBrain.subscribe(setBrainSnap);
+    const onOpenCommercialHub = () => {
+      setCommercialModalTab('installers');
+      setCommercialModalOpen(true);
+    };
+    const onOpenMarketAdvantage = () => {
+      setCommercialModalTab('market_advantage');
+      setCommercialModalOpen(true);
+    };
+    const onOpenStorefront = () => {
+      setStorefrontSection('storefront');
+      setStorefrontOpen(true);
+    };
+    const onOpenBetaPortal = () => {
+      setStorefrontSection('beta');
+      setStorefrontOpen(true);
+    };
+    window.addEventListener('powerstage:open-commercial-hub', onOpenCommercialHub);
+    window.addEventListener('powerstage:open-market-advantage', onOpenMarketAdvantage);
+    window.addEventListener('powerstage:open-storefront', onOpenStorefront);
+    window.addEventListener('powerstage:open-beta-portal', onOpenBetaPortal);
     return () => {
       unsubBridge();
       unsubStream();
       unsubBrain();
+      window.removeEventListener('powerstage:open-commercial-hub', onOpenCommercialHub);
+      window.removeEventListener('powerstage:open-market-advantage', onOpenMarketAdvantage);
+      window.removeEventListener('powerstage:open-storefront', onOpenStorefront);
+      window.removeEventListener('powerstage:open-beta-portal', onOpenBetaPortal);
     };
   }, []);
+
+  // Allow pressing Escape to exit Full Screen cleanly when no top modal is open
+  useEffect(() => {
+    if (!stageFullScreen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (
+        e.key === 'Escape' &&
+        !osiScannerOpen &&
+        !commercialModalOpen &&
+        !storefrontOpen &&
+        !workshopOpsOpen
+      ) {
+        setStageFullScreen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [stageFullScreen, osiScannerOpen, commercialModalOpen, storefrontOpen, workshopOpsOpen]);
 
   useEffect(() => {
     const refreshWorkflows = () => setJobWorkflows(loadJobWorkflows());
@@ -731,10 +810,33 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
     }
   };
 
-  const handleRunQuickShell = async (rawCmd: string, laneOverride?: QuickShellLane) => {
+  const handleRunQuickShell = async (
+    rawCmd: string,
+    laneOverride?: QuickShellLane,
+    skipSafetyConfirmation = false
+  ) => {
     const trimmed = rawCmd.trim();
     if (!trimmed || quickShellRunning) return;
     const lane = laneOverride ?? quickShellLane;
+
+    // Stage 3 Safety Gate: pause destructive firmware/erase/wipe commands for explicit confirmation
+    if (!skipSafetyConfirmation) {
+      const risk = classifyHardwareCommand(trimmed, lane);
+      if (risk.requiresConfirmation) {
+        setPendingDestructiveCmd({ cmd: trimmed, lane, risk });
+        setDockExpanded(true);
+        setDockTab('shell');
+        onLogTelemetry?.(
+          'warn',
+          `[Safety Gate] Confirmation required before executing ${risk.category}: ${trimmed}`,
+          trimmed
+        );
+        return;
+      }
+    }
+
+    setPendingDestructiveCmd(null);
+    setQuickShellRecovery(null);
     setQuickShellRunning(true);
     setDockExpanded(true);
     setDockTab('shell');
@@ -743,8 +845,24 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
     try {
       const res = await unifiedConsoleBridge.executeCommand(trimmed, {
         preferredPlane: lane,
+        safetyConfirmed: skipSafetyConfirmation,
+        sourceLabel: 'QuickShell',
       });
       setQuickShellOutput(res);
+      if (!res.ok) {
+        const playbook = diagnoseHardwareFailure(res.output, trimmed);
+        setQuickShellRecovery(playbook);
+      }
+      if (skipSafetyConfirmation) {
+        // Dual-write confirmed destructive operation to server ledger + Firestore operational_audit_events
+        void recordDualOperationalAudit({
+          category: 'firmware_safety',
+          action: 'destructive_command_confirmed',
+          severity: 'critical',
+          outcome: res.ok ? 'success' : 'failed',
+          detail: `Confirmed & executed [${lane}] "${trimmed.slice(0, 140)}" -> ${res.ok ? 'OK' : 'ERROR'}`,
+        });
+      }
       onLogTelemetry?.(
         res.ok ? 'action' : 'info',
         `[Quick Shell · ${lane.toUpperCase()}] ${trimmed}`,
@@ -1009,12 +1127,108 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
   const activeLaneMeta =
     QUICK_SHELL_LANES.find((l) => l.id === quickShellLane) || QUICK_SHELL_LANES[0];
 
+  const allToolsQuickActions = useMemo<QuickModalMenuAction[]>(() => {
+    const hudActions: QuickModalMenuAction[] = [
+      {
+        id: 'hud-connect-elevate',
+        label: '1-Click Connect & Elevate',
+        shortTag: 'AUTOPILOT',
+        description: 'Auto-probe all active transport channels and converge USB/Wireless ADB & elevation.',
+        onLaunch: () => void runUnifiedConnectAndElevate(),
+      },
+      {
+        id: 'hud-reset-provision',
+        label: 'Reset & Provision Lifecycle',
+        shortTag: 'LIFECYCLE',
+        description: 'Run paired handset wipe, OOBE bypass, and clean staging provisioning flow.',
+        onLaunch: () => unifiedLifecycleTrigger.openForChannel('auto'),
+      },
+      {
+        id: 'hud-osi-scanner',
+        label: 'Scan 7 OSI Hardware Layers',
+        shortTag: 'OSI L1-L7',
+        description: 'Inspect physical USB/serial links through application transport bridges in one diagnostic pass.',
+        onLaunch: () => setOsiScannerOpen(true),
+      },
+      {
+        id: 'hud-commercial-certs',
+        label: 'Commercial Launch, Signed Certs & Evidence Packs',
+        shortTag: 'COMPLIANCE',
+        description: 'Sign NIST wipe certificates, export tamper-evident Compliance Evidence Packs, and QA sign-offs.',
+        onLaunch: () => {
+          setCommercialModalTab('installers');
+          setCommercialModalOpen(true);
+        },
+      },
+      {
+        id: 'hud-market-advantage',
+        label: 'Market Advantage Suite (IMEI · ADISA PCT · Driver Kits · Flat TCO)',
+        shortTag: 'ENTERPRISE',
+        description: 'Run wholesale IMEI/blacklist/iCloud checks, sign ADISA PCT lab dossiers, download bare-metal USB driver kits, and model flat per-bench savings.',
+        onLaunch: () => {
+          setCommercialModalTab('market_advantage');
+          setCommercialModalOpen(true);
+        },
+      },
+      {
+        id: 'hud-storefront-beta',
+        label: 'Public Storefront & Guided Beta Tester Portal (?beta=1)',
+        shortTag: 'PILOT & BETA',
+        description: 'Shareable external tester onboarding, flat per-bench pricing showcase, and live beta device report submission.',
+        onLaunch: () => {
+          setStorefrontSection('beta');
+          setStorefrontOpen(true);
+        },
+      },
+      {
+        id: 'hud-audit-safety',
+        label: 'Audit Ledger & Hardware Safety Ops',
+        shortTag: 'AUDIT / OPS',
+        description: 'Review dual-written operational audit logs, safety gates, and hardware recovery playbooks.',
+        onLaunch: () => {
+          setWorkshopOpsTab('audit');
+          setWorkshopOpsOpen(true);
+        },
+      },
+      {
+        id: 'hud-quick-jump',
+        label: 'Quick Jump Command Palette (Ctrl+K)',
+        shortTag: 'SEARCH',
+        description: 'Instant keyboard launcher for workbenches, safe diagnostic probes, and API tools.',
+        onLaunch: () => window.dispatchEvent(new CustomEvent('powerstage:open-command-palette')),
+      },
+    ];
+
+    const directItems: QuickModalMenuAction[] = DIRECT_COMMAND_ACTIONS.filter(
+      (action) => !REDUNDANT_DIRECT_ACTION_IDS.has(action.id)
+    ).map((action) => ({
+      id: `direct-${action.id}`,
+      label: action.title,
+      shortTag: action.category.toUpperCase(),
+      description: action.plainDetail,
+      onLaunch: () => onExecuteDirectAction(action),
+    }));
+
+    const modalItems: QuickModalMenuAction[] = ALL_CENTRAL_MODAL_LAUNCHERS.map((m) => ({
+      id: `modal-${m.id}`,
+      label: m.label,
+      shortTag: m.shortTag,
+      description: m.plainSummary || m.description,
+      onLaunch: () => onOpenModal(m.id),
+    }));
+
+    return [...hudActions, ...directItems, ...modalItems];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onExecuteDirectAction, onOpenModal]);
+
+  const allToolsDirectoryCount = ALL_WORKSPACE_TOOLS.length + allToolsQuickActions.length;
+
   const activeStationMeta = useMemo(() => {
     if (activeTab === 'master-menu') {
       return { title: 'Unified Overview Hub', group: 'Hub', shortTag: `${totalFeatureCount} Fused Features` };
     }
     if (activeTab === 'all-features') {
-      return { title: 'All Features Index', group: 'Directory', shortTag: `${totalFeatureCount} Tools & Actions` };
+      return { title: 'All Tools', group: 'Main Menu', shortTag: `${allToolsDirectoryCount} Tools & Utilities` };
     }
     const tool = findToolEntry(activeTab);
     const grp = findGroupForTab(activeTab);
@@ -1023,7 +1237,7 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
       group: grp.shortTitle,
       shortTag: tool?.shortTag || grp.title,
     };
-  }, [activeTab, totalFeatureCount]);
+  }, [activeTab, totalFeatureCount, allToolsDirectoryCount]);
 
   const postureTextClass =
     brainSnap.posture === 'INCIDENT'
@@ -1077,6 +1291,25 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            onSelectTab('all-features');
+            onToggleMobileRail(false);
+          }}
+          className={`w-full h-8 px-2.5 rounded-lg text-xs font-semibold flex items-center gap-2 transition-colors cursor-pointer ${
+            activeTab === 'all-features'
+              ? 'bg-blue-600 text-white'
+              : 'bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-800'
+          }`}
+        >
+          <LayoutGrid className="w-3.5 h-3.5 shrink-0" />
+          <span className="truncate">All Tools</span>
+          <span className="ml-auto font-mono tabular-nums text-[10px] opacity-80">
+            {allToolsDirectoryCount}
+          </span>
+        </button>
 
         {/* Unified Instant Search */}
         <div className="relative">
@@ -1416,8 +1649,15 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
       )}
 
       {/* Right Main Polymerized Stage + Docked Command & Single-Stream Console */}
-      <div className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
+      <div
+        className={
+          stageFullScreen
+            ? 'fixed inset-0 z-[45] w-screen h-[100dvh] bg-slate-50 dark:bg-slate-950 flex flex-col overflow-hidden'
+            : 'flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden'
+        }
+      >
         {/* Integrated HUD Context & Target Bar */}
+        {!stageFullScreen && (
         <div className="px-3 sm:px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
             {/* Rail Open Trigger (Mobile always; Desktop when collapsed) */}
@@ -1503,11 +1743,49 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
 
             <button
               type="button"
-              onClick={() => setCommercialModalOpen(true)}
+              onClick={() => {
+                setCommercialModalTab('installers');
+                setCommercialModalOpen(true);
+              }}
               className="min-h-[44px] sm:min-h-0 sm:h-8 px-3 sm:px-2.5 rounded-lg border border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/50 dark:bg-emerald-950/25 hover:bg-emerald-100/70 dark:hover:bg-emerald-950/50 text-xs font-semibold text-slate-900 dark:text-slate-100 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
               <Briefcase className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>Commercial &amp; Certs</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setStorefrontSection('beta');
+                setStorefrontOpen(true);
+              }}
+              className="min-h-[44px] sm:min-h-0 sm:h-8 px-3 sm:px-2.5 rounded-lg border border-blue-200 dark:border-blue-900/70 bg-blue-50/50 dark:bg-blue-950/25 hover:bg-blue-100/70 dark:hover:bg-blue-950/50 text-xs font-semibold text-slate-900 dark:text-slate-100 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Rocket className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <span>Storefront &amp; Beta</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setWorkshopOpsTab('audit');
+                setWorkshopOpsOpen(true);
+              }}
+              className="min-h-[44px] sm:min-h-0 sm:h-8 px-3 sm:px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+              <span>Audit &amp; Safety</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => window.dispatchEvent(new CustomEvent('powerstage:open-command-palette'))}
+              title="Open Quick Jump Command Palette (Ctrl+K)"
+              className="min-h-[44px] sm:min-h-0 sm:h-8 px-3 sm:px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+            >
+              <Search className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+              <span>Quick Jump</span>
+              <span className="hidden md:inline font-mono text-[10px] text-slate-400">Ctrl+K</span>
             </button>
           </div>
 
@@ -1559,6 +1837,7 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
             </button>
           </div>
         </div>
+        )}
 
         {/* Live Convergence Banner (when active) */}
         {convergeMessage && (
@@ -1589,12 +1868,24 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
             <span>Overview Hub</span>
           </button>
 
+          <button
+            type="button"
+            onClick={() => onSelectTab('all-features')}
+            className={`h-7 px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+              activeTab === 'all-features'
+                ? 'bg-white dark:bg-slate-950 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-slate-800'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+            }`}
+          >
+            <LayoutGrid className="w-3.5 h-3.5" />
+            <span>All Tools</span>
+          </button>
+
           {openStationTabs
-            .filter((t) => t !== 'master-menu')
+            .filter((t) => t !== 'master-menu' && t !== 'all-features')
             .map((tabId) => {
               const tool = findToolEntry(tabId);
-              const label =
-                tabId === 'all-features' ? 'All Features Index' : tool?.label || tabId;
+              const label = tool?.label || tabId;
               const isCurrent = activeTab === tabId;
               return (
                 <div
@@ -1627,22 +1918,50 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
               );
             })}
 
-          <div className="ml-auto hidden md:flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400 whitespace-nowrap shrink-0 pl-3">
-            <span>{activeStationMeta.group}</span>
-            <span aria-hidden="true">/</span>
-            <span className="font-mono text-slate-700 dark:text-slate-300">
-              {activeStationMeta.shortTag}
-            </span>
+          <div className="ml-auto flex items-center gap-2 whitespace-nowrap shrink-0 pl-3">
+            <div className="hidden md:flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
+              <span>{activeStationMeta.group}</span>
+              <span aria-hidden="true">/</span>
+              <span className="font-mono text-slate-700 dark:text-slate-300">
+                {activeStationMeta.shortTag}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setStageFullScreen((v) => !v)}
+              aria-label={stageFullScreen ? 'Exit full screen' : 'Expand active tab to full screen'}
+              title={stageFullScreen ? 'Exit Full Screen (Esc)' : 'Expand to Full Screen'}
+              className={`h-7 px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                stageFullScreen
+                  ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                  : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+              }`}
+            >
+              {stageFullScreen ? (
+                <>
+                  <Minimize2 className="w-3.5 h-3.5" />
+                  <span>Exit Full Screen</span>
+                  <span className="hidden sm:inline font-mono text-[10px] opacity-80">Esc</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <span className="hidden sm:inline">Full Screen</span>
+                </>
+              )}
+            </button>
           </div>
         </div>
 
         {/* Center Live Viewport Canvas */}
         <div
           ref={stageScrollRef}
-          className="min-h-0 flex-1 overflow-y-auto px-3 sm:px-6 py-4 sm:py-5"
+          className={`min-h-0 flex-1 overflow-y-auto py-4 sm:py-5 ${
+            stageFullScreen ? 'px-4 sm:px-8' : 'px-3 sm:px-6'
+          }`}
         >
           {activeTab === 'master-menu' ? (
-            <div className="max-w-6xl mx-auto space-y-6">
+            <div className={`mx-auto space-y-6 ${stageFullScreen ? 'w-full max-w-none' : 'max-w-6xl'}`}>
               {/* Overview Header */}
               <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
                 <div className="space-y-1">
@@ -1665,11 +1984,48 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
                   </p>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setStageFullScreen((v) => !v)}
+                    className={`h-8 px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      stageFullScreen
+                        ? 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700'
+                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-800 dark:text-slate-200'
+                    }`}
+                  >
+                    {stageFullScreen ? (
+                      <>
+                        <Minimize2 className="w-3.5 h-3.5" />
+                        <span>Exit Full Screen</span>
+                      </>
+                    ) : (
+                      <>
+                        <Maximize2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                        <span>Full Screen</span>
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab('shop-intake')}
+                    className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  >
+                    <ClipboardCheck className="w-3.5 h-3.5" />
+                    <span>Shop Intake Wizard</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab('all-features')}
+                    className="h-8 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5" />
+                    <span>All Tools ({allToolsDirectoryCount})</span>
+                  </button>
                   <button
                     type="button"
                     onClick={() => onSelectTab('command-console')}
-                    className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Terminal className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                     <span>Console Bridge</span>
@@ -1677,7 +2033,7 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
                   <button
                     type="button"
                     onClick={() => onSelectTab('staging')}
-                    className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+                    className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Smartphone className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                     <span>Staging Hub</span>
@@ -1867,27 +2223,67 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
                 ))}
               </section>
             </div>
+          ) : activeTab === 'all-features' ? (
+            <AllFeaturesMenuView
+              activeTab={activeTab}
+              onSelectFeature={onSelectTab}
+              quickActions={allToolsQuickActions}
+              onClose={() => onSelectTab('master-menu')}
+              isFullScreen={stageFullScreen}
+              onToggleFullScreen={() => setStageFullScreen((v) => !v)}
+            />
           ) : (
-            <div className="max-w-7xl mx-auto">
+            <div className={`mx-auto ${stageFullScreen ? 'w-full max-w-none' : 'max-w-7xl'}`}>
               {/* Compact Inline Back-to-Overview Breadcrumb when inside a station */}
               <div className="mb-3 pb-2.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2 min-w-0">
                   <button
                     type="button"
                     onClick={() => onSelectTab('master-menu')}
-                    className="h-7 px-2 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-300 inline-flex items-center gap-1 cursor-pointer shrink-0"
+                    className="h-7 px-2 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-300 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer shrink-0"
                   >
                     <ChevronLeft className="w-3.5 h-3.5" />
                     <span>Overview</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab('all-features')}
+                    className="h-7 px-2 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-300 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer shrink-0"
+                  >
+                    <LayoutGrid className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span>All Tools</span>
                   </button>
                   <span className="text-xs text-slate-400" aria-hidden="true">/</span>
                   <h2 className="font-[family-name:var(--font-display)] text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 truncate">
                     {activeStationMeta.title}
                   </h2>
                 </div>
-                <span className="text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
-                  {activeStationMeta.shortTag}
-                </span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="hidden sm:inline text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                    {activeStationMeta.shortTag}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setStageFullScreen((v) => !v)}
+                    className={`h-7 px-2.5 rounded-md border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                      stageFullScreen
+                        ? 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700'
+                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-700 dark:text-slate-200'
+                    }`}
+                  >
+                    {stageFullScreen ? (
+                      <>
+                        <Minimize2 className="w-3.5 h-3.5" />
+                        <span>Exit Full Screen</span>
+                      </>
+                    ) : (
+                      <>
+                        <Maximize2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                        <span>Full Screen</span>
+                      </>
+                    )}
+                  </button>
+                </div>
               </div>
 
               {activeWorkbench}
@@ -1896,6 +2292,7 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
         </div>
 
         {/* Docked Polymerized Command Shell + Single-Stream Telemetry + Live Channels Console */}
+        {!stageFullScreen && (
         <section
           aria-label="Polymerized Command Shell and Single-Stream Telemetry Dock"
           className="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 shrink-0"
@@ -2052,6 +2449,47 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
                     ))}
                   </div>
 
+                  {pendingDestructiveCmd && (
+                    <div className="p-3 rounded-lg border border-rose-300 dark:border-rose-800 bg-rose-50/80 dark:bg-rose-950/30 space-y-2 text-xs">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="font-bold text-rose-800 dark:text-rose-300">
+                          Safety Gate · {pendingDestructiveCmd.risk.title}
+                        </div>
+                        <span className="font-mono text-[11px] text-rose-700 dark:text-rose-400">
+                          {pendingDestructiveCmd.risk.category}
+                        </span>
+                      </div>
+                      <p className="text-slate-700 dark:text-slate-300">
+                        {pendingDestructiveCmd.risk.impactSummary}
+                      </p>
+                      <div className="font-mono text-[11px] p-2 rounded bg-white dark:bg-slate-950 border border-rose-200 dark:border-rose-900 text-slate-900 dark:text-slate-100 break-all">
+                        {pendingDestructiveCmd.cmd}
+                      </div>
+                      <div className="flex flex-wrap items-center justify-end gap-2">
+                        <button
+                          type="button"
+                          onClick={() => setPendingDestructiveCmd(null)}
+                          className="min-h-[36px] px-3 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-200 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleRunQuickShell(
+                              pendingDestructiveCmd.cmd,
+                              pendingDestructiveCmd.lane,
+                              true
+                            )
+                          }
+                          className="min-h-[36px] px-3 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-semibold cursor-pointer"
+                        >
+                          Confirm &amp; Execute
+                        </button>
+                      </div>
+                    </div>
+                  )}
+
                   {quickShellOutput ? (
                     <div className="rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 overflow-hidden">
                       <div className="px-3 py-1.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 text-[11px] font-mono">
@@ -2062,7 +2500,10 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
                           <span className="tabular-nums">{quickShellOutput.durationMs}ms</span>
                           <button
                             type="button"
-                            onClick={() => setQuickShellOutput(null)}
+                            onClick={() => {
+                              setQuickShellOutput(null);
+                              setQuickShellRecovery(null);
+                            }}
                             className="font-sans font-semibold hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
                           >
                             Clear
@@ -2072,10 +2513,33 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
                       <pre className="p-2.5 max-h-32 overflow-y-auto whitespace-pre-wrap break-all font-mono text-[11px] text-slate-800 dark:text-slate-200">
                         {quickShellOutput.output}
                       </pre>
+                      {quickShellRecovery && (
+                        <div className="px-3 py-2 border-t border-slate-200 dark:border-slate-800 bg-amber-50/70 dark:bg-amber-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
+                          <div className="min-w-0">
+                            <span className="font-bold text-amber-800 dark:text-amber-300">
+                              Recovery Guidance ({quickShellRecovery.errorClass}):
+                            </span>{' '}
+                            <span className="text-slate-700 dark:text-slate-300">
+                              {quickShellRecovery.recoverySteps[0]}
+                            </span>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setWorkshopRecoveryError(quickShellOutput.output);
+                              setWorkshopOpsTab('recovery');
+                              setWorkshopOpsOpen(true);
+                            }}
+                            className="min-h-[32px] px-2.5 rounded-lg bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 text-[11px] font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                          >
+                            Open Full Recovery Playbook
+                          </button>
+                        </div>
+                      )}
                     </div>
                   ) : (
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      Run any PowerShell, ADB, Serial COM, or prefixed command above — output appears live right here alongside whichever workbench you have open.
+                      Run any PowerShell, ADB, Serial COM, or prefixed command above — destructive firmware/wipe commands trigger an automatic confirmation gate, and failures open instant recovery guidance.
                     </p>
                   )}
                 </div>
@@ -2251,6 +2715,7 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
             </div>
           )}
         </section>
+        )}
       </div>
 
       <OsiSevenLayerScannerPrompt
@@ -2267,6 +2732,7 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
 
       <CommercialLaunchModal
         isOpen={commercialModalOpen}
+        initialTab={commercialModalTab}
         onClose={() => setCommercialModalOpen(false)}
         selectedOem={selectedOem}
         targetPlatform={targetPlatform}
@@ -2294,6 +2760,36 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
         }}
         onSelectTab={onSelectTab}
         onLogTelemetry={onLogTelemetry}
+      />
+
+      <CommercialStorefrontModal
+        isOpen={storefrontOpen}
+        initialSection={storefrontSection}
+        onClose={() => setStorefrontOpen(false)}
+        onEnterWorkbench={() => onSelectTab('master-menu')}
+        onOpenShopIntake={() => onSelectTab('shop-intake')}
+        onOpenBillingModal={() => {
+          if (onOpenBilling) {
+            onOpenBilling();
+          } else {
+            onOpenModal('iap_licensing');
+          }
+        }}
+        onOpenInstallers={() => {
+          setCommercialModalTab('installers');
+          setCommercialModalOpen(true);
+        }}
+        onLogTelemetry={onLogTelemetry}
+      />
+
+      <WorkshopOperationsModal
+        isOpen={workshopOpsOpen}
+        initialTab={workshopOpsTab}
+        initialRecoveryError={workshopRecoveryError}
+        onClose={() => setWorkshopOpsOpen(false)}
+        onSelectTab={onSelectTab}
+        onOpenCommercialLaunch={() => setCommercialModalOpen(true)}
+        onRunSafeCommand={(cmd) => void handleRunQuickShell(cmd, 'auto')}
       />
     </div>
   );

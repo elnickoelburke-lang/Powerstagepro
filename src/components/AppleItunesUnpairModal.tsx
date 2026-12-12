@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect, useMemo } from 'react';
+import { getClientAuthHeaders } from '../utils/authHeaders';
 import {
   X,
   Unlink,
@@ -301,7 +302,7 @@ echo "Done: Lockdown pairing records cleared for $UDID."
       // 2. Call server unpair endpoint for signed audit digest
       const res = await fetch('/api/apple/unpair', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getClientAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           udid: activeUdid,
           serialNumber: localDevice.serialNumber,

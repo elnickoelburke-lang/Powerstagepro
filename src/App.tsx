@@ -21,46 +21,47 @@ import { DeviceStagingHub } from './components/DeviceStagingHub';
 import { IosStagingHub } from './components/IosStagingHub';
 import { ConsoleSidebar } from './components/ConsoleSidebar';
 import { type BootLatencyRecord } from './components/BootLatencyChart';
-import { ScriptGenerator } from './components/ScriptGenerator';
-import { OemProfilesView } from './components/OemProfilesView';
-import { ZeroTouchDeploymentView } from './components/ZeroTouchDeploymentView';
-import { BulkProvisioningHub } from './components/BulkProvisioningHub';
-import { DeviceAdminView } from './components/DeviceAdminView';
-import { BootBackgroundServiceView } from './components/BootBackgroundServiceView';
-import { UnifiedAdbStudio, UnifiedAdbMode } from './components/UnifiedAdbStudio';
-import { HackersChoiceHub } from './components/HackersChoiceHub';
-import { SecurityRepoAndDefenseLab } from './components/SecurityRepoAndDefenseLab';
-import { FlipperZeroWorkbench } from './components/FlipperZeroWorkbench';
-import { AutelKm100xWorkbench } from './components/AutelKm100xWorkbench';
-import { WifiPineappleDefenseWorkbench } from './components/WifiPineappleDefenseWorkbench';
-import { NistWarroomWorkbench } from './components/NistWarroomWorkbench';
-import { SqliteForensicWasmViewer } from './components/SqliteForensicWasmViewer';
-import { LearningManagementHub } from './components/LearningManagementHub';
+const ScriptGenerator = React.lazy(() => import('./components/ScriptGenerator').then((m) => ({ default: m.ScriptGenerator })));
+const OemProfilesView = React.lazy(() => import('./components/OemProfilesView').then((m) => ({ default: m.OemProfilesView })));
+const ZeroTouchDeploymentView = React.lazy(() => import('./components/ZeroTouchDeploymentView').then((m) => ({ default: m.ZeroTouchDeploymentView })));
+const BulkProvisioningHub = React.lazy(() => import('./components/BulkProvisioningHub').then((m) => ({ default: m.BulkProvisioningHub })));
+const DeviceAdminView = React.lazy(() => import('./components/DeviceAdminView').then((m) => ({ default: m.DeviceAdminView })));
+const BootBackgroundServiceView = React.lazy(() => import('./components/BootBackgroundServiceView').then((m) => ({ default: m.BootBackgroundServiceView })));
+import type { UnifiedAdbMode } from './components/UnifiedAdbStudio';
+const UnifiedAdbStudio = React.lazy(() => import('./components/UnifiedAdbStudio').then((m) => ({ default: m.UnifiedAdbStudio })));
+const HackersChoiceHub = React.lazy(() => import('./components/HackersChoiceHub').then((m) => ({ default: m.HackersChoiceHub })));
+const SecurityRepoAndDefenseLab = React.lazy(() => import('./components/SecurityRepoAndDefenseLab').then((m) => ({ default: m.SecurityRepoAndDefenseLab })));
+const FlipperZeroWorkbench = React.lazy(() => import('./components/FlipperZeroWorkbench').then((m) => ({ default: m.FlipperZeroWorkbench })));
+const AutelKm100xWorkbench = React.lazy(() => import('./components/AutelKm100xWorkbench').then((m) => ({ default: m.AutelKm100xWorkbench })));
+const WifiPineappleDefenseWorkbench = React.lazy(() => import('./components/WifiPineappleDefenseWorkbench').then((m) => ({ default: m.WifiPineappleDefenseWorkbench })));
+const NistWarroomWorkbench = React.lazy(() => import('./components/NistWarroomWorkbench').then((m) => ({ default: m.NistWarroomWorkbench })));
+const SqliteForensicWasmViewer = React.lazy(() => import('./components/SqliteForensicWasmViewer').then((m) => ({ default: m.SqliteForensicWasmViewer })));
+const LearningManagementHub = React.lazy(() => import('./components/LearningManagementHub').then((m) => ({ default: m.LearningManagementHub })));
 import { TestingGuideModal } from './components/TestingGuideModal';
 import { CompatibilityModal } from './components/CompatibilityModal';
 import { ExitTriggerSettingsModal } from './components/ExitTriggerSettingsModal';
 import { TutorialModal } from './components/TutorialModal';
 import { CustomWizardsManagerModal } from './components/CustomWizardsManagerModal';
-import { SetupExitSettingsView } from './components/SetupExitSettingsView';
-import { OemProtocolsHubView } from './components/OemProtocolsHubView';
+const SetupExitSettingsView = React.lazy(() => import('./components/SetupExitSettingsView').then((m) => ({ default: m.SetupExitSettingsView })));
+const OemProtocolsHubView = React.lazy(() => import('./components/OemProtocolsHubView').then((m) => ({ default: m.OemProtocolsHubView })));
 import { InAppPurchaseModal } from './components/InAppPurchaseModal';
 import { GooglePlayPublishModal } from './components/GooglePlayPublishModal';
 import { LegalDisclaimerModal } from './components/LegalDisclaimerModal';
 import { DeviceSecurityModal } from './components/DeviceSecurityModal';
 import { DeviceSecurityState, DEFAULT_SECURITY_STATE } from './types/security';
-import { AllianceAppManagerView } from './components/AllianceAppManagerView';
-import { ComplianceAuditTab } from './components/ComplianceAuditTab';
-import { DeviceStateAnalyzerView } from './components/DeviceStateAnalyzerView';
-import { HardwareToolkitView } from './components/HardwareToolkitView';
-import { FirmwareApiHubView } from './components/FirmwareApiHubView';
+const AllianceAppManagerView = React.lazy(() => import('./components/AllianceAppManagerView').then((m) => ({ default: m.AllianceAppManagerView })));
+const ComplianceAuditTab = React.lazy(() => import('./components/ComplianceAuditTab').then((m) => ({ default: m.ComplianceAuditTab })));
+const DeviceStateAnalyzerView = React.lazy(() => import('./components/DeviceStateAnalyzerView').then((m) => ({ default: m.DeviceStateAnalyzerView })));
+const HardwareToolkitView = React.lazy(() => import('./components/HardwareToolkitView').then((m) => ({ default: m.HardwareToolkitView })));
+const FirmwareApiHubView = React.lazy(() => import('./components/FirmwareApiHubView').then((m) => ({ default: m.FirmwareApiHubView })));
 import { GeminiCopilotChatModal } from './components/GeminiCopilotChatModal';
-import { QualcommEdlClientView } from './components/QualcommEdlClientView';
+const QualcommEdlClientView = React.lazy(() => import('./components/QualcommEdlClientView').then((m) => ({ default: m.QualcommEdlClientView })));
 import { HardwareQcTestSuiteModal } from './components/HardwareQcTestSuiteModal';
 import { OemPartsSerializationModal } from './components/OemPartsSerializationModal';
 import { UsbPdChargingAnalyzerModal } from './components/UsbPdChargingAnalyzerModal';
 import { CrashForensicBlackboxModal } from './components/CrashForensicBlackboxModal';
 import { EnterpriseMdmProvisionerModal } from './components/EnterpriseMdmProvisionerModal';
-import { EnterpriseUemSuperSuite } from './components/EnterpriseUemSuperSuite';
+const EnterpriseUemSuperSuite = React.lazy(() => import('./components/EnterpriseUemSuperSuite').then((m) => ({ default: m.EnterpriseUemSuperSuite })));
 import { BulkApkSideloadModal } from './components/BulkApkSideloadModal';
 import { FleetEsimManagerModal } from './components/FleetEsimManagerModal';
 import { FleetSettingsStandardizerModal } from './components/FleetSettingsStandardizerModal';
@@ -75,20 +76,20 @@ import { SamsungOdinLokeFlasherModal } from './components/SamsungOdinLokeFlasher
 import { WebUsbScreenMirrorModal } from './components/WebUsbScreenMirrorModal';
 import { DfirForensicExtractorModal } from './components/DfirForensicExtractorModal';
 import { AndroidSysinternalsModal } from './components/AndroidSysinternalsModal';
-import { BatchStagingGrid } from './components/BatchStagingGrid';
-import { FastbootFlasherWorkbench } from './components/FastbootFlasherWorkbench';
+const BatchStagingGrid = React.lazy(() => import('./components/BatchStagingGrid').then((m) => ({ default: m.BatchStagingGrid })));
+const FastbootFlasherWorkbench = React.lazy(() => import('./components/FastbootFlasherWorkbench').then((m) => ({ default: m.FastbootFlasherWorkbench })));
 import { DpcKioskBuilderModal } from './components/DpcKioskBuilderModal';
-import { HardwareTelemetryWorkbench } from './components/HardwareTelemetryWorkbench';
+const HardwareTelemetryWorkbench = React.lazy(() => import('./components/HardwareTelemetryWorkbench').then((m) => ({ default: m.HardwareTelemetryWorkbench })));
 import { AdbConflictAssistantModal } from './components/AdbConflictAssistantModal';
 import { BarcodeImeiScannerModal } from './components/BarcodeImeiScannerModal';
 import { AiCrashDiagnosticianModal } from './components/AiCrashDiagnosticianModal';
-import { HardwareQcCertifierWorkbench } from './components/HardwareQcCertifierWorkbench';
+const HardwareQcCertifierWorkbench = React.lazy(() => import('./components/HardwareQcCertifierWorkbench').then((m) => ({ default: m.HardwareQcCertifierWorkbench })));
 import { WirelessMdnsStagingModal } from './components/WirelessMdnsStagingModal';
-import { WarehouseFleetDashboard } from './components/WarehouseFleetDashboard';
-import { GsiRomDeployerWorkbench } from './components/GsiRomDeployerWorkbench';
+const WarehouseFleetDashboard = React.lazy(() => import('./components/WarehouseFleetDashboard').then((m) => ({ default: m.WarehouseFleetDashboard })));
+const GsiRomDeployerWorkbench = React.lazy(() => import('./components/GsiRomDeployerWorkbench').then((m) => ({ default: m.GsiRomDeployerWorkbench })));
 import { AdisaComplianceDossierModal } from './components/AdisaComplianceDossierModal';
 import { AcquisitionDossierModal } from './components/AcquisitionDossierModal';
-import { SamsungKnoxSuiteWorkbench } from './components/SamsungKnoxSuiteWorkbench';
+const SamsungKnoxSuiteWorkbench = React.lazy(() => import('./components/SamsungKnoxSuiteWorkbench').then((m) => ({ default: m.SamsungKnoxSuiteWorkbench })));
 import { DeviceRecoveryTriageModal } from './components/DeviceRecoveryTriageModal';
 import { OemProfileExpansionModal } from './components/OemProfileExpansionModal';
 import { OemProfileRegistryService } from './services/oemProfileRegistryService';
@@ -105,30 +106,36 @@ import { AppleIosForensicsModal } from './components/AppleIosForensicsModal';
 import { AppleItunesUnpairModal } from './components/AppleItunesUnpairModal';
 import { DualPlaneCommandBarModal } from './components/DualPlaneCommandBarModal';
 import { UnifiedCommandConsole } from './components/UnifiedCommandConsole';
-import { SdkOemHubView } from './components/SdkOemHubView';
+const SdkOemHubView = React.lazy(() => import('./components/SdkOemHubView').then((m) => ({ default: m.SdkOemHubView })));
 import { PowerStageApiStudioModal } from './components/PowerStageApiStudioModal';
 import { hotspotControlService } from './utils/hotspotControlService';
 import { HardwareBootRomLabModal } from './components/HardwareBootRomLabModal';
 import { PowerCoreFactoryResetModal } from './components/PowerCoreFactoryResetModal';
-import { FutureProductionVelocityWorkbench } from './components/FutureProductionVelocityWorkbench';
-import { OutreachHubView } from './components/OutreachHubView';
+const FutureProductionVelocityWorkbench = React.lazy(() => import('./components/FutureProductionVelocityWorkbench').then((m) => ({ default: m.FutureProductionVelocityWorkbench })));
+const OutreachHubView = React.lazy(() => import('./components/OutreachHubView').then((m) => ({ default: m.OutreachHubView })));
 import { VipEnterpriseTrialModal } from './components/VipEnterpriseTrialModal';
 import { IndustryLeadershipModal } from './components/IndustryLeadershipModal';
 import { WebSerialUartModal } from './components/WebSerialUartModal';
 import { WebApkLinkModal } from './components/WebApkLinkModal';
 import { ConnectionHistoryModal } from './components/ConnectionHistoryModal';
-import { SwitchboardAndFieldLab, type FieldLabSubTab } from './components/SwitchboardAndFieldLab';
+import type { FieldLabSubTab } from './components/SwitchboardAndFieldLab';
+const SwitchboardAndFieldLab = React.lazy(() => import('./components/SwitchboardAndFieldLab').then((m) => ({ default: m.SwitchboardAndFieldLab })));
 import type { SwitchboardPeerRole } from './utils/switchboardRoomClient';
 import { TopNav, TabKey } from './components/TopNav';
 import { StandaloneEnvironmentBanner } from './components/StandaloneEnvironmentBanner';
-import { StagePlaybooksView } from './components/StagePlaybooksView';
+const StagePlaybooksView = React.lazy(() => import('./components/StagePlaybooksView').then((m) => ({ default: m.StagePlaybooksView })));
 import { UnifiedLifecycleModal } from './components/UnifiedLifecycleModal';
-import { ItBreakthroughLabView } from './components/ItBreakthroughLabView';
+const ItBreakthroughLabView = React.lazy(() => import('./components/ItBreakthroughLabView').then((m) => ({ default: m.ItBreakthroughLabView })));
 import { PolymerizedCommandHub } from './components/PolymerizedCommandHub';
-import { FileTransferWorkbench } from './components/FileTransferWorkbench';
-import { CustomLauncherInjectorWorkbench } from './components/CustomLauncherInjectorWorkbench';
-import { JobWorkflowsWorkbench } from './components/JobWorkflowsWorkbench';
-import { MdmPolicyWorkflowStudio } from './components/MdmPolicyWorkflowStudio';
+import { GlobalHardwareSafetyOverlay } from './components/GlobalHardwareSafetyOverlay';
+import { PublicCertificateVerifyModal } from './components/PublicCertificateVerifyModal';
+import { GlobalCommandPalette } from './components/GlobalCommandPalette';
+import { OfflineConnectivityBanner } from './components/OfflineConnectivityBanner';
+import { installPowerStageProgrammaticSdk } from './utils/powerstageProgrammaticSdk';
+const FileTransferWorkbench = React.lazy(() => import('./components/FileTransferWorkbench').then((m) => ({ default: m.FileTransferWorkbench })));
+const CustomLauncherInjectorWorkbench = React.lazy(() => import('./components/CustomLauncherInjectorWorkbench').then((m) => ({ default: m.CustomLauncherInjectorWorkbench })));
+const JobWorkflowsWorkbench = React.lazy(() => import('./components/JobWorkflowsWorkbench').then((m) => ({ default: m.JobWorkflowsWorkbench })));
+const MdmPolicyWorkflowStudio = React.lazy(() => import('./components/MdmPolicyWorkflowStudio').then((m) => ({ default: m.MdmPolicyWorkflowStudio })));
 import {
   executeCustomLauncherInjection,
   loadLauncherInjectionConfig,
@@ -263,6 +270,10 @@ import {
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
+
+const ShopIntakeWizard = React.lazy(() =>
+  import('./components/ShopIntakeWizard').then((m) => ({ default: m.ShopIntakeWizard }))
+);
 
 export type AppSubdivisionSuite = 'master_inhouse' | 'enterprise_staging' | 'forensic_analyst';
 export type HostViewMode = 'mobile' | 'desktop';
@@ -426,6 +437,42 @@ export default function App() {
   }, []);
 
   const [activeTab, setActiveTab] = useState<TabKey>(urlLabParams.tab);
+  const [verifyCertModalId, setVerifyCertModalId] = useState<string>(() => {
+    try {
+      const sp = new URLSearchParams(window.location.search);
+      return (sp.get('verify_cert') || '').trim().slice(0, 64);
+    } catch {
+      return '';
+    }
+  });
+  const [isVerifyCertModalOpen, setIsVerifyCertModalOpen] = useState<boolean>(() => {
+    try {
+      return Boolean(new URLSearchParams(window.location.search).get('verify_cert')?.trim());
+    } catch {
+      return false;
+    }
+  });
+  const [isCommandPaletteOpen, setIsCommandPaletteOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    installPowerStageProgrammaticSdk();
+  }, []);
+
+  useEffect(() => {
+    const onGlobalKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setIsCommandPaletteOpen((prev) => !prev);
+      }
+    };
+    const onOpenPalette = () => setIsCommandPaletteOpen(true);
+    window.addEventListener('keydown', onGlobalKeyDown);
+    window.addEventListener('powerstage:open-command-palette', onOpenPalette);
+    return () => {
+      window.removeEventListener('keydown', onGlobalKeyDown);
+      window.removeEventListener('powerstage:open-command-palette', onOpenPalette);
+    };
+  }, []);
   const [activeOverlayTab, setActiveOverlayTab] = useState<TabKey | null>(() =>
     urlLabParams.hasExplicitTab && urlLabParams.tab !== 'master-menu' ? urlLabParams.tab : null
   );
@@ -676,10 +723,12 @@ export default function App() {
   const handleTabChange = (newTab: TabKey) => {
     setIsMobileSidebarOpen(false);
     if (newTab === 'all-features') {
-      setActiveOverlayTab(null);
-      setActiveTab('master-menu');
+      if (bridgeGateStatusRef.current !== 'locked' && bridgeGateStatusRef.current !== 'probing_startup') {
+        pushCurrentNavSnapshot();
+      }
+      setActiveTab('all-features');
+      setActiveOverlayTab('all-features');
       setNavViewMode('tool');
-      setFocusSearchNonce((n) => n + 1);
       return;
     }
     if (newTab === 'webadb') {
@@ -2536,7 +2585,7 @@ export default function App() {
         onOpenCommandBus={() => setIsCommandBusOpen(true)}
         onOpenConsoleBridge={() => handleTabChange('command-console')}
         onOpenMasterMenu={() => handleTabChange('master-menu')}
-        onOpenToolDrawer={() => setFocusSearchNonce((n) => n + 1)}
+        onOpenToolDrawer={() => handleTabChange('all-features')}
         isOnMasterMenu={!isBridgeLocked && activeTab === 'master-menu'}
         hasActiveOverlay={!isBridgeLocked && activeTab !== 'master-menu'}
         onCloseOverlay={() => handleTabChange('master-menu')}
@@ -3128,11 +3177,19 @@ export default function App() {
               </button>
             </div>
             <div className="flex-1 overflow-y-auto p-4 sm:p-5 bg-white dark:bg-slate-900">
-              <FutureProductionVelocityWorkbench
-                selectedProfile={selectedProfile}
-                defaultDivision="enterprise_depot"
-                onLogTelemetry={(level, msg, cmd) => addTelemetry(level, 'Device', msg, cmd)}
-              />
+              <Suspense
+                fallback={
+                  <div className="p-10 text-center text-xs font-mono text-slate-500 dark:text-slate-400">
+                    Loading Production Velocity Lab...
+                  </div>
+                }
+              >
+                <FutureProductionVelocityWorkbench
+                  selectedProfile={selectedProfile}
+                  defaultDivision="enterprise_depot"
+                  onLogTelemetry={(level, msg, cmd) => addTelemetry(level, 'Device', msg, cmd)}
+                />
+              </Suspense>
             </div>
           </div>
         </div>
@@ -3257,6 +3314,19 @@ export default function App() {
             onLogTelemetry={(level, msg, cmd) => addTelemetry(level, 'Device', msg, cmd)}
             activeWorkbench={
               <div className="ps-zoom-viewport space-y-4">
+                <Suspense
+                  fallback={
+                    <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 space-y-4 animate-pulse">
+                      <div className="h-5 w-52 rounded bg-slate-200 dark:bg-slate-800" />
+                      <div className="h-3.5 w-80 rounded bg-slate-100 dark:bg-slate-800/70" />
+                      <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+                        <div className="h-24 rounded-xl bg-slate-100 dark:bg-slate-800/60" />
+                        <div className="h-24 rounded-xl bg-slate-100 dark:bg-slate-800/60" />
+                        <div className="h-24 rounded-xl bg-slate-100 dark:bg-slate-800/60" />
+                      </div>
+                    </div>
+                  }
+                >
 
         {/* TAB: IT BREAKTHROUGH CORE (SILICON HAL, WATCHDOG, CONVERGENCE, ECDSA ATTESTATION, CLOSED-LOOP TRIAGE) */}
         {activeTab === 'it-breakthrough' && (
@@ -3286,6 +3356,15 @@ export default function App() {
                 setBootState('home_screen');
               }
             }}
+          />
+        )}
+
+        {/* TAB: 1-SCREEN SHOP INTAKE-TO-CERTIFICATE WIZARD */}
+        {activeTab === 'shop-intake' && (
+          <ShopIntakeWizard
+            selectedOem={selectedProfile}
+            targetPlatform={targetPlatform}
+            onLogTelemetry={(level, msg, cmd) => addTelemetry(level, 'Device', msg, cmd)}
           />
         )}
 
@@ -4745,6 +4824,7 @@ export default function App() {
           </section>
         )}
 
+                </Suspense>
               </div>
             }
           />
@@ -4776,6 +4856,40 @@ export default function App() {
           )
         }
       />
+      <PublicCertificateVerifyModal
+        isOpen={isVerifyCertModalOpen}
+        initialCertificateId={verifyCertModalId}
+        onClose={() => {
+          setIsVerifyCertModalOpen(false);
+          setVerifyCertModalId('');
+          try {
+            const url = new URL(window.location.href);
+            if (url.searchParams.has('verify_cert')) {
+              url.searchParams.delete('verify_cert');
+              window.history.replaceState({}, '', url.toString());
+            }
+          } catch {
+            // ignore history API errors in sandboxed iframes
+          }
+        }}
+      />
+      <GlobalCommandPalette
+        isOpen={isCommandPaletteOpen}
+        onClose={() => setIsCommandPaletteOpen(false)}
+        onNavigateTab={(tab) => handleTabChange(tab)}
+        onOpenVerifyCert={() => {
+          setVerifyCertModalId('');
+          setIsVerifyCertModalOpen(true);
+        }}
+        onOpenApiStudio={() => setIsApiStudioOpen(true)}
+        onOpenCommercialHub={() => {
+          window.dispatchEvent(new CustomEvent('powerstage:open-commercial-hub'));
+        }}
+        onOpenCommandBus={() => setIsCommandBusOpen(true)}
+        onLogTelemetry={(level, msg, cmd) => addTelemetry(level, 'UserDecision', msg, cmd)}
+      />
+      <OfflineConnectivityBanner />
+      <GlobalHardwareSafetyOverlay />
     </div>
   );
 }

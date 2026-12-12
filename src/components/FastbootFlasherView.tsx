@@ -18,6 +18,10 @@ import {
 import { OEMProfile } from '../types';
 import { computeSha256InWorker } from '../utils/usbWorkerClient';
 import { sharedWebUsbFastboot } from '../utils/webUsbFastbootTransport';
+import {
+  reportHardwareFailure,
+  requestHardwareSafetyApproval,
+} from '../utils/globalHardwareSafetyBus';
 
 interface FastbootFlasherViewProps {
   selectedProfile: OEMProfile;
@@ -82,6 +86,16 @@ export const FastbootFlasherView: React.FC<FastbootFlasherViewProps> = ({
       return;
     }
     const cmd = `set_active:${targetSlot}`;
+    const gate = await requestHardwareSafetyApproval(
+      `fastboot --set-active=${targetSlot}`,
+      'fastboot',
+      'FastbootFlasherView'
+    );
+    if (!gate.approved) {
+      setHardwareError(gate.reason || 'Active slot change cancelled by technician.');
+      appendLog(`[SAFETY GATE] Aborted fastboot --set-active=${targetSlot}`);
+      return;
+    }
     try {
       const res = await sharedWebUsbFastboot.command(cmd);
       if (res.status === 'FAIL') {
@@ -94,6 +108,7 @@ export const FastbootFlasherView: React.FC<FastbootFlasherViewProps> = ({
       const msg = err?.message || 'Slot switch failed';
       setHardwareError(msg);
       appendLog(`[ERROR] ${msg}`);
+      reportHardwareFailure(msg, `fastboot --set-active=${targetSlot}`, 'FastbootFlasherView');
     }
   };
 
@@ -142,9 +157,17 @@ export const FastbootFlasherView: React.FC<FastbootFlasherViewProps> = ({
       return;
     }
 
+    const fullPartition = `${targetPartition}_${activeSlot}`;
+    const flashCmdLabel = `fastboot flash ${fullPartition} ${selectedFile.name}`;
+    const gate = await requestHardwareSafetyApproval(flashCmdLabel, 'fastboot', 'FastbootFlasherView');
+    if (!gate.approved) {
+      setHardwareError(gate.reason || 'Firmware flash cancelled by technician.');
+      appendLog(`[SAFETY GATE] Aborted ${flashCmdLabel}`);
+      return;
+    }
+
     setIsFlashing(true);
     setFlashProgress(2);
-    const fullPartition = `${targetPartition}_${activeSlot}`;
     try {
       const bytes = new Uint8Array(await selectedFile.arrayBuffer());
       appendLog(`[Flash Pipeline] Flashing ${selectedFile.name} (${bytes.byteLength.toLocaleString()} B) -> ${fullPartition}...`);
@@ -156,11 +179,15 @@ export const FastbootFlasherView: React.FC<FastbootFlasherViewProps> = ({
       });
       setFlashProgress(100);
       appendLog(`[Flash Complete] ${fullPartition} -> ${flashRes.status} ${flashRes.payload}`);
-      onLogTelemetry?.('success', `Flashed ${selectedFile.name} to ${fullPartition}`, `fastboot flash ${fullPartition} ${selectedFile.name}`);
+      if (flashRes.status === 'FAIL') {
+        reportHardwareFailure(flashRes.payload || 'Fastboot flash rejected by bootloader', flashCmdLabel, 'FastbootFlasherView');
+      }
+      onLogTelemetry?.('success', `Flashed ${selectedFile.name} to ${fullPartition}`, flashCmdLabel);
     } catch (err: any) {
       const msg = err?.message || 'Fastboot flash failed.';
       setHardwareError(msg);
       appendLog(`[ERROR] ${msg}`);
+      reportHardwareFailure(msg, flashCmdLabel, 'FastbootFlasherView');
     } finally {
       setIsFlashing(false);
     }

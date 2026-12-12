@@ -12,6 +12,10 @@ import {
   DeviceAdminState, 
   DeviceDeveloperState 
 } from '../types';
+import {
+  reportHardwareFailure,
+  requestHardwareSafetyApproval,
+} from '../utils/globalHardwareSafetyBus';
 import { 
   Terminal, 
   Send, 
@@ -712,6 +716,32 @@ export const AdbTerminal: React.FC<AdbTerminalProps> = ({
       return;
     }
 
+    const gate = await requestHardwareSafetyApproval(
+      rawCmd,
+      rawCmd.startsWith('fastboot ') ? 'fastboot' : 'adb',
+      'AdbTerminal'
+    );
+    if (!gate.approved) {
+      setTabs(prev => prev.map(t => {
+        if (t.id === activeTabId) {
+          return {
+            ...t,
+            history: [
+              ...t.history,
+              {
+                cmd: rawCmd,
+                output: `[SAFETY GATE BLOCKED] ${gate.assessment.title} — ${gate.reason || 'Destructive command aborted by technician.'}`,
+                timestamp,
+                isError: true,
+              },
+            ],
+          };
+        }
+        return t;
+      }));
+      return;
+    }
+
     if (cmd === 'help' || cmd === '--help') {
       output = `PowerStage Pro Hardware ADB Terminal
 Routes commands directly to WebUSB ADB, WebUSB Fastboot, or Host Companion ADB (127.0.0.1:8765):
@@ -782,6 +812,10 @@ Routes commands directly to WebUSB ADB, WebUSB Fastboot, or Host Companion ADB (
       if (res.ok && onLogTelemetry) {
         onLogTelemetry('action', `Executed on ${res.transport}: ${cmd}`, cmd);
       }
+    }
+
+    if (isError && output) {
+      reportHardwareFailure(output, rawCmd, 'AdbTerminal');
     }
 
     setTabs(prev => prev.map(t => {

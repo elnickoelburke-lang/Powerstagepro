@@ -74,6 +74,9 @@ export default defineConfig(() => {
         '@': path.resolve(__dirname, '.'),
       },
     },
+    build: {
+      sourcemap: false,
+    },
     server: {
       // HMR is disabled in AI Studio to prevent WebSocket connection errors in iframes.
       hmr: false,

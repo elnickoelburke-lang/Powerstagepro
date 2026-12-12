@@ -1,0 +1,103 @@
+{
+  "schema_version": "1.0.0",
+  "campaign": {
+    "name": "PowerStage Pro Free Temporary Pilot",
+    "app_name": "PowerStage Pro",
+    "base_beta_url": "https://ais-pre-rvyqiccrzxhchapexj4hap-569423774740.asia-southeast1.run.app/?beta=1",
+    "contact_email": "elnickoelburke@gmail.com",
+    "pilot_duration_days": 14,
+    "pricing_hook": "Flat per-bench pricing — $0 per-device wipe/QC license fees",
+    "anti_spam_guidelines": [
+      "Space posts at least 24-48 hours apart across Wave 1 and Wave 2.",
+      "Review each subreddit's sidebar self-promotion rules before submitting.",
+      "Attach a 20-45 second screen clip or 1-2 screenshots of Shop Intake + signed QR NIST certificate when image/video posts are allowed.",
+      "Reply actively to every comment within the first 2 hours."
+    ]
+  },
+  "posts": [
+    {
+      "id": "reddit-mobilerepair",
+      "wave": 1,
+      "sr": "mobilerepair",
+      "kind": "self",
+      "sendreplies": true,
+      "flair_suggestion": "Discussion / Tool",
+      "utm_url": "https://ais-pre-rvyqiccrzxhchapexj4hap-569423774740.asia-southeast1.run.app/?beta=1&utm_source=reddit&utm_medium=community&utm_campaign=pilot_beta&utm_content=mobilerepair",
+      "title": "Built an all-in-one repair & refurb bench tool (30-point QC, Android/iOS diagnostics, NIST wipe certs, $0 per-device fees) — looking for 10 techs to break it in a free pilot",
+      "text": "Hey r/mobilerepair,\n\nI got tired of seeing independent shops get squeezed by per-device wipe/diagnostic fees and juggling 4–5 separate utilities on the bench, so I built **PowerStage Pro**.\n\nBefore final production launch, I'm opening a **free temporary pilot** for real repair techs and shop owners to test it on actual bench workflows and tell me what's broken or missing.\n\n**What you can test right now:**\n- **Shop Intake-to-Certificate Wizard:** Scan/enter IMEI or serial, run a 30-point hardware QC pass, execute NIST 800-88 sanitization, and generate a cryptographically signed, QR-verifiable PDF certificate.\n- **Multi-OS Diagnostics & Console:** Android (ADB/Fastboot/OEM), iOS/iPadOS, and Windows/ChromeOS bench orchestration in one place (browser UI + optional local USB companion bridge).\n- **Wholesale & Audit Extras:** IMEI/blacklist lookup hooks, bare-metal USB driver kits, and flat per-bench TCO modeling (no per-device licensing).\n\n**Free temporary pilot link (opens straight into the Guided Beta Checklist, no card required):**\nhttps://ais-pre-rvyqiccrzxhchapexj4hap-569423774740.asia-southeast1.run.app/?beta=1&utm_source=reddit&utm_medium=community&utm_campaign=pilot_beta&utm_content=mobilerepair\n\n**What would help me most:**\n1. Run 1–2 test phones through **Shop Intake & QC** or the **Overview Hub** (you can expand any tab to full screen).\n2. Drop an honest report in the built-in **Beta Feedback** tab or comment below with any USB/driver snags, missing checks, or workflow friction.\n\nHappy to answer any technical questions in the comments.",
+      "first_comment": "Quick note on privacy & hardware access: the browser app uses WebUSB/WebSerial where supported and an optional local companion bridge for native ADB/Fastboot/OEM drivers so your bench traffic stays local. Drop any weird OEM models you want tested first and I'll prioritize them.",
+      "posting_notes": "Highest-priority Wave 1 post. Keep tone peer-to-peer and technical."
+    },
+    {
+      "id": "reddit-phonerepair",
+      "wave": 1,
+      "sr": "phonerepair",
+      "kind": "self",
+      "sendreplies": true,
+      "flair_suggestion": "Software / Tools",
+      "utm_url": "https://ais-pre-rvyqiccrzxhchapexj4hap-569423774740.asia-southeast1.run.app/?beta=1&utm_source=reddit&utm_medium=community&utm_campaign=pilot_beta&utm_content=phonerepair",
+      "title": "Free temporary beta: Browser + local bridge phone repair workbench (30-point QC, IMEI checks, signed NIST wipe PDFs)",
+      "text": "Hey everyone,\n\nI'm running a free temporary beta for **PowerStage Pro**, a unified bench tool built for phone repair shops and refurbishers who don't want to pay per-device diagnostic/wipe fees.\n\n**Included in the free pilot:**\n- Guided intake → 30-point QC checklist → signed QR-verifiable PDF certificate\n- Android (ADB/Fastboot), iOS, and Windows diagnostic & provisioning tools\n- Bare-metal USB driver kits + flat per-bench pricing model\n\n**Try it free here (no credit card, opens to the guided beta walkthrough):**\nhttps://ais-pre-rvyqiccrzxhchapexj4hap-569423774740.asia-southeast1.run.app/?beta=1&utm_source=reddit&utm_medium=community&utm_campaign=pilot_beta&utm_content=phonerepair\n\nIf you run a test device through it, let me know what breaks or what checks your shop needs added — you can submit feedback right inside the Beta Portal or reply here.",
+      "first_comment": "If you test on Samsung, Pixel, Motorola, or iPhone bench units, let me know your host OS (Windows/macOS/Linux) so I can verify any driver edge cases immediately.",
+      "posting_notes": "Post 24 hours after r/mobilerepair."
+    },
+    {
+      "id": "reddit-sysadmin",
+      "wave": 2,
+      "sr": "sysadmin",
+      "kind": "self",
+      "sendreplies": true,
+      "flair_suggestion": "Tools / Discussion",
+      "utm_url": "https://ais-pre-rvyqiccrzxhchapexj4hap-569423774740.asia-southeast1.run.app/?beta=1&utm_source=reddit&utm_medium=community&utm_campaign=pilot_beta&utm_content=sysadmin",
+      "title": "Looking for beta testers: Unified device staging, OOBE completion, and cryptographically signed NIST 800-88 wipe certificates (free temporary pilot)",
+      "text": "Hi r/sysadmin,\n\nI'm preparing **PowerStage Pro** for production and looking for a handful of sysadmins / fleet engineers to stress-test it during a free temporary pilot.\n\n**Core problem it targets:** consolidating Windows/Android/iOS staging, OOBE workflows, batch provisioning, and auditable NIST 800-88 decommissioning certificates without per-device erasure licenses.\n\n**Key capabilities available to test:**\n- Multi-OS staging & diagnostics workbench (Windows, Android, iOS, ChromeOS)\n- Cryptographically signed, QR-verifiable NIST 800-88 wipe certificates & tamper-evident Compliance Evidence Packs\n- ADISA PCT readiness dossier generator + dual-written operational audit ledger\n- Full-screen distraction-free focus mode for bench workstations\n\n**Free pilot link (opens directly to the guided tester checklist):**\nhttps://ais-pre-rvyqiccrzxhchapexj4hap-569423774740.asia-southeast1.run.app/?beta=1&utm_source=reddit&utm_medium=community&utm_campaign=pilot_beta&utm_content=sysadmin\n\nLooking for blunt feedback on audit export formats, fleet staging friction, and anything you'd require before running it in a production IT closet.",
+      "first_comment": "Note: No credit card or sales call required — the ?beta=1 link lets you evaluate the UI, generate sample signed NIST 800-88 certificates, and log structured feedback directly inside the portal.",
+      "posting_notes": "Check r/sysadmin weekly vendor/tool thread rules before posting as a standalone thread."
+    },
+    {
+      "id": "reddit-msp",
+      "wave": 2,
+      "sr": "msp",
+      "kind": "self",
+      "sendreplies": true,
+      "flair_suggestion": "Tool / Beta",
+      "utm_url": "https://ais-pre-rvyqiccrzxhchapexj4hap-569423774740.asia-southeast1.run.app/?beta=1&utm_source=reddit&utm_medium=community&utm_campaign=pilot_beta&utm_content=msp",
+      "title": "Free pilot for MSPs: Flat per-bench device staging, 30-point QC, and QR-verifiable NIST 800-88 wipe certificates",
+      "text": "Hey r/msp,\n\nIf your team handles client hardware turn-ins, staging, or compliant asset decommissioning and hates per-device wipe fees, I'd love your feedback on **PowerStage Pro** during our free temporary pilot.\n\n**What's live to test:**\n- Intake-to-certificate pipeline with 30-point QC and QR-verifiable NIST 800-88 PDF certificates\n- Windows/Android/iOS staging & OOBE console tools\n- Tamper-evident Compliance Evidence Packs & flat per-bench TCO calculator\n\n**Temporary free beta access:**\nhttps://ais-pre-rvyqiccrzxhchapexj4hap-569423774740.asia-southeast1.run.app/?beta=1&utm_source=reddit&utm_medium=community&utm_campaign=pilot_beta&utm_content=msp\n\nCurious what PSA/RMM exports or PDF branding options matter most to your shop.",
+      "first_comment": "Happy to add custom MSP white-label certificate headers or CSV/JSON PSA exports based on what pilot testers ask for most.",
+      "posting_notes": "Post mid-week (Tuesday-Thursday morning US time)."
+    },
+    {
+      "id": "reddit-itad",
+      "wave": 2,
+      "sr": "ITAD",
+      "kind": "self",
+      "sendreplies": true,
+      "flair_suggestion": "Software / Compliance",
+      "utm_url": "https://ais-pre-rvyqiccrzxhchapexj4hap-569423774740.asia-southeast1.run.app/?beta=1&utm_source=reddit&utm_medium=community&utm_campaign=pilot_beta&utm_content=ITAD",
+      "title": "Testing a flat-rate ITAD mobile/endpoint workbench (NIST 800-88 QR certs, ADISA PCT dossier builder, IMEI checks) — free pilot testers wanted",
+      "text": "Hey r/ITAD,\n\nWe're running a free temporary pilot for **PowerStage Pro**, built to eliminate per-unit wipe/diagnostic fees on ITAD and refurbishing benches.\n\n**What you can evaluate in the pilot:**\n- Shop/Batch Intake → 30-Point QC → NIST 800-88 erasure workflow\n- Cryptographically signed, QR-verifiable compliance certificates & downloadable Evidence Packs\n- ADISA PCT lab readiness dossier builder & wholesale IMEI/blacklist provider hooks\n- Flat per-bench TCO estimator vs. traditional per-device pricing\n\n**Free temporary pilot link:**\nhttps://ais-pre-rvyqiccrzxhchapexj4hap-569423774740.asia-southeast1.run.app/?beta=1&utm_source=reddit&utm_medium=community&utm_campaign=pilot_beta&utm_content=ITAD\n\nWould especially appreciate feedback from R2v3 / e-Stewards / ADISA auditors or operations managers on what fields you need on the certificate and evidence pack.",
+      "first_comment": "If your facility exports erasure manifests into an ERP/WMS (e.g. RazorERP, Makor, IQ Reseller), let me know what schema you use — we're prioritizing direct export formats next.",
+      "posting_notes": "High-value commercial audience for compliance and flat-rate TCO."
+    },
+    {
+      "id": "reddit-androidroot",
+      "wave": 2,
+      "sr": "AndroidRoot",
+      "kind": "self",
+      "sendreplies": true,
+      "flair_suggestion": "Tool / Beta",
+      "utm_url": "https://ais-pre-rvyqiccrzxhchapexj4hap-569423774740.asia-southeast1.run.app/?beta=1&utm_source=reddit&utm_medium=community&utm_campaign=pilot_beta&utm_content=AndroidRoot",
+      "title": "Built a unified browser + local bridge ADB/Fastboot/OEM diagnostics & staging console — free beta testers welcome",
+      "text": "Hey r/AndroidRoot,\n\nI built **PowerStage Pro**, a unified hardware diagnostics and device staging workbench (ADB, Fastboot, OEM USB driver kits, 7-layer OSI hardware scanner, and full-screen workbench tabs), and opened a **free temporary beta** to stress-test it across more real Android devices.\n\n**Try it here (Chrome/Edge recommended for WebUSB, plus optional local companion bridge):**\nhttps://ais-pre-rvyqiccrzxhchapexj4hap-569423774740.asia-southeast1.run.app/?beta=1&utm_source=reddit&utm_medium=community&utm_campaign=pilot_beta&utm_content=AndroidRoot\n\nIf you plug in a spare device, I'd love feedback on WebUSB/ADB detection, OEM driver setup, and console responsiveness — drop a report inside the in-app Beta Portal or comment here.",
+      "first_comment": "Important note: destructive commands are gated behind explicit confirmation dialogs and an audit log, so it's safe to explore read-only diagnostics and probes first.",
+      "posting_notes": "Great for stress-testing diverse Android OEMs and WebUSB/ADB edge cases."
+    }
+  ],
+  "reply_templates": {
+    "pricing_question": "During the temporary pilot it's 100% free with no credit card. At launch the model is flat per-bench pricing with $0 per-device wipe or QC license fees — early pilot testers who submit a device report lock in founding-bench pricing.",
+    "security_and_local_bridge": "Device USB/ADB/Fastboot operations run directly from your browser via WebUSB/WebSerial or your own local companion bridge — no raw device partitions leave your bench. Signed certificates use cryptographic verification hashes so buyers/auditors can verify authenticity via QR code.",
+    "supported_platforms": "The web console runs in Chrome or Edge on Windows, macOS, and Linux, and includes downloadable bare-metal USB driver kits plus a local companion bridge for native ADB/Fastboot/OEM transport.",
+    "bug_report_prompt": "Appreciate you catching that! If you drop your device model, OS, and what happened into the in-app Beta Feedback tab (or reply right here), I'll patch it and follow up directly."
+  }
+}

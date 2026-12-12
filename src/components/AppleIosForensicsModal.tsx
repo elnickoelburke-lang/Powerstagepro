@@ -4,6 +4,7 @@
  */
 
 import React, { useState, useEffect } from 'react';
+import { getClientAuthHeaders } from '../utils/authHeaders';
 import {
   X,
   Smartphone,
@@ -225,7 +226,7 @@ export const AppleIosForensicsModal: React.FC<AppleIosForensicsModalProps> = ({
 
       const res = await fetch('/api/apple/clear-activation-lock', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getClientAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           serialNumber: deviceRecord.serialNumber,
           udid: deviceRecord.udid,
@@ -334,7 +335,7 @@ export const AppleIosForensicsModal: React.FC<AppleIosForensicsModalProps> = ({
 
       const res = await fetch('/api/apple/unpair', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: await getClientAuthHeaders({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
           udid: deviceRecord.udid,
           serialNumber: deviceRecord.serialNumber,

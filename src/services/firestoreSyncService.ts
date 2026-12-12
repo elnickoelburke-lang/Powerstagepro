@@ -16,6 +16,7 @@ import {
   setDoc,
   updateDoc,
   where,
+  writeBatch,
   type Unsubscribe,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
@@ -2891,7 +2892,13 @@ export async function listSignedComplianceCertificates(
 
 export async function saveSignedComplianceCertificate(
   uid: string,
-  cert: CloudSignedCertificateInput
+  cert: CloudSignedCertificateInput & {
+    publicProof?: {
+      canonicalPublicJson: string;
+      publicSha256Hex: string;
+      publicSignatureBase64Url: string;
+    };
+  }
 ): Promise<string | null> {
   if (!uid || !cert.payload?.ownerConsentAttested) return null;
   const safeCertId = sanitizeFirestoreDocId(cert.certificateId, 'PS-CERT').slice(0, 64);
@@ -2914,37 +2921,126 @@ export async function saveSignedComplianceCertificate(
         .slice(0, 25)
     : [];
 
+  const issuedAtIso = clampString(cert.issuedAtIso, new Date().toISOString(), 64);
+  const kid = clampString(cert.kid, 'vendor-ecdsa-p256', 64);
+  const organization = clampString(cert.payload.organization, 'Authorized Refurbishment Facility', 100);
+  const deviceOem = clampString(cert.payload.deviceOem, 'Android', 60);
+  const deviceModel = clampString(cert.payload.deviceModel, 'Device', 80);
+  const platform: 'android' | 'ios' = cert.payload.platform === 'ios' ? 'ios' : 'android';
+  const wipeStandard = clampString(cert.payload.wipeStandard, 'NIST SP 800-88 Rev. 1 Clear / Purge', 100);
+  const wipeResult: 'PASS' | 'VERIFIED_READY' = cert.payload.wipeResult === 'PASS' ? 'PASS' : 'VERIFIED_READY';
+  const complianceScope = clampString(
+    cert.payload.complianceScope,
+    'Authorized owner-consented enterprise fleet staging, diagnostics, and refurbishment only.',
+    320
+  );
+
+  const privateDocData = {
+    certificateId: safeCertId,
+    ownerUid: uid,
+    issuedAtIso,
+    kid,
+    sha256DigestHex: sha,
+    signatureBase64Url: sig,
+    organization,
+    technician: clampString(cert.payload.technician, 'Certified Bench Operator', 80),
+    deviceOem,
+    deviceModel,
+    serialOrImei: clampString(cert.payload.serialOrImei, 'UNKNOWN', 80),
+    platform,
+    wipeStandard,
+    wipeResult,
+    qcChecksPassed,
+    ownerConsentAttested: true,
+    complianceScope,
+    ...(safeShared.length > 0 ? { sharedWithEmails: safeShared } : {}),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  const pubSha = sanitizeSha256(cert.publicProof?.publicSha256Hex);
+  const pubSig = clampOptionalString(cert.publicProof?.publicSignatureBase64Url, 512);
   const docPath = `signed_certificates/${safeCertId}`;
+
   try {
-    await setDoc(doc(db, 'signed_certificates', safeCertId), {
-      certificateId: safeCertId,
-      ownerUid: uid,
-      issuedAtIso: clampString(cert.issuedAtIso, new Date().toISOString(), 64),
-      kid: clampString(cert.kid, 'vendor-ecdsa-p256', 64),
-      sha256DigestHex: sha,
-      signatureBase64Url: sig,
-      organization: clampString(cert.payload.organization, 'Authorized Refurbishment Facility', 100),
-      technician: clampString(cert.payload.technician, 'Certified Bench Operator', 80),
-      deviceOem: clampString(cert.payload.deviceOem, 'Android', 60),
-      deviceModel: clampString(cert.payload.deviceModel, 'Device', 80),
-      serialOrImei: clampString(cert.payload.serialOrImei, 'UNKNOWN', 80),
-      platform: cert.payload.platform === 'ios' ? 'ios' : 'android',
-      wipeStandard: clampString(cert.payload.wipeStandard, 'NIST SP 800-88 Rev. 1 Clear / Purge', 100),
-      wipeResult: cert.payload.wipeResult === 'PASS' ? 'PASS' : 'VERIFIED_READY',
-      qcChecksPassed,
-      ownerConsentAttested: true,
-      complianceScope: clampString(
-        cert.payload.complianceScope,
-        'Authorized owner-consented enterprise fleet staging, diagnostics, and refurbishment only.',
-        320
-      ),
-      ...(safeShared.length > 0 ? { sharedWithEmails: safeShared } : {}),
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
+    if (pubSha && pubSig.length >= 16) {
+      // Atomic Pillar-7 writeBatch linking private certificate + zero-PII public QR proof
+      const batch = writeBatch(db);
+      batch.set(doc(db, 'signed_certificates', safeCertId), privateDocData);
+      batch.set(doc(db, 'public_cert_verifications', safeCertId), {
+        certificateId: safeCertId,
+        ownerUid: uid,
+        issuedAtIso,
+        kid,
+        fullPayloadDigestSha256: sha,
+        publicSha256Hex: pubSha,
+        publicSignatureBase64Url: pubSig,
+        organization,
+        deviceOem,
+        deviceModel,
+        platform,
+        wipeStandard,
+        wipeResult,
+        qcCheckCount: qcChecksPassed.length,
+        complianceScope,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      await batch.commit();
+    } else {
+      await setDoc(doc(db, 'signed_certificates', safeCertId), privateDocData);
+    }
     return safeCertId;
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, docPath);
+  }
+}
+
+export interface PublicCertificateVerificationRecord {
+  certificateId: string;
+  issuedAtIso: string;
+  kid: string;
+  fullPayloadDigestSha256: string;
+  publicSha256Hex: string;
+  publicSignatureBase64Url: string;
+  organization: string;
+  deviceOem: string;
+  deviceModel: string;
+  platform: 'android' | 'ios';
+  wipeStandard: string;
+  wipeResult: 'PASS' | 'VERIFIED_READY';
+  qcCheckCount: number;
+  complianceScope: string;
+}
+
+export async function getPublicCertificateVerification(
+  certificateId: string
+): Promise<PublicCertificateVerificationRecord | null> {
+  const safeId = sanitizeFirestoreDocId(certificateId, '').slice(0, 64);
+  if (!safeId || safeId !== certificateId.trim()) return null;
+  const docPath = `public_cert_verifications/${safeId}`;
+  try {
+    const snap = await getDoc(doc(db, 'public_cert_verifications', safeId));
+    if (!snap.exists()) return null;
+    const d = snap.data();
+    return {
+      certificateId: String(d.certificateId || snap.id),
+      issuedAtIso: String(d.issuedAtIso || ''),
+      kid: String(d.kid || ''),
+      fullPayloadDigestSha256: String(d.fullPayloadDigestSha256 || ''),
+      publicSha256Hex: String(d.publicSha256Hex || ''),
+      publicSignatureBase64Url: String(d.publicSignatureBase64Url || ''),
+      organization: String(d.organization || ''),
+      deviceOem: String(d.deviceOem || ''),
+      deviceModel: String(d.deviceModel || ''),
+      platform: d.platform === 'ios' ? 'ios' : 'android',
+      wipeStandard: String(d.wipeStandard || ''),
+      wipeResult: d.wipeResult === 'PASS' ? 'PASS' : 'VERIFIED_READY',
+      qcCheckCount: typeof d.qcCheckCount === 'number' ? d.qcCheckCount : 0,
+      complianceScope: String(d.complianceScope || ''),
+    };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, docPath);
   }
 }
 
@@ -3009,6 +3105,167 @@ export async function saveBenchQaRun(
       signedOffAtIso: clampString(run.signedOffAtIso, new Date().toISOString(), 64),
       passedChecks,
       notes: clampOptionalString(run.notes, 400),
+      ...(safeShared.length > 0 ? { sharedWithEmails: safeShared } : {}),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return safeId;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, docPath);
+  }
+}
+
+export type CloudOperationalAuditCategory =
+  | 'hardware_action'
+  | 'firmware_safety'
+  | 'certificate'
+  | 'apple_mdm'
+  | 'licensing'
+  | 'qa_signoff'
+  | 'webhook'
+  | 'recovery_triage'
+  | 'security';
+
+export interface CloudOperationalAuditEventRecord {
+  id: string;
+  timestampIso: string;
+  actorEmail: string;
+  category: CloudOperationalAuditCategory;
+  action: string;
+  severity: 'info' | 'warn' | 'critical';
+  targetDevice: string;
+  outcome: 'success' | 'blocked' | 'failed';
+  detail: string;
+  prevDigestSha256: string;
+  entryDigestSha256: string;
+  sharedWithEmails?: string[];
+}
+
+const VALID_AUDIT_CATEGORIES = new Set<CloudOperationalAuditCategory>([
+  'hardware_action',
+  'firmware_safety',
+  'certificate',
+  'apple_mdm',
+  'licensing',
+  'qa_signoff',
+  'webhook',
+  'recovery_triage',
+  'security',
+]);
+
+async function computeSha256HexBrowser(input: string): Promise<string> {
+  const bytes = new TextEncoder().encode(input);
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+export async function listOperationalAuditEvents(
+  uid: string
+): Promise<CloudOperationalAuditEventRecord[]> {
+  if (!uid) return [];
+  const colPath = 'operational_audit_events';
+  try {
+    const q = query(collection(db, colPath), where('ownerUid', '==', uid), limit(100));
+    const snap = await getDocs(q);
+    const items: CloudOperationalAuditEventRecord[] = snap.docs.map((d) => {
+      const data = d.data();
+      const cat = VALID_AUDIT_CATEGORIES.has(data.category)
+        ? (data.category as CloudOperationalAuditCategory)
+        : 'hardware_action';
+      return {
+        id: String(data.id || d.id),
+        timestampIso: String(data.timestampIso || ''),
+        actorEmail: String(data.actorEmail || ''),
+        category: cat,
+        action: String(data.action || ''),
+        severity:
+          data.severity === 'critical' || data.severity === 'warn' ? data.severity : 'info',
+        targetDevice: String(data.targetDevice || ''),
+        outcome:
+          data.outcome === 'blocked' || data.outcome === 'failed' ? data.outcome : 'success',
+        detail: String(data.detail || ''),
+        prevDigestSha256: String(data.prevDigestSha256 || ''),
+        entryDigestSha256: String(data.entryDigestSha256 || ''),
+      };
+    });
+    items.sort((a, b) => (b.timestampIso || '').localeCompare(a.timestampIso || ''));
+    return items;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, colPath);
+  }
+}
+
+export async function saveOperationalAuditEvent(
+  uid: string,
+  event: Partial<CloudOperationalAuditEventRecord> & {
+    action: string;
+    detail: string;
+    category?: CloudOperationalAuditCategory;
+  }
+): Promise<string | null> {
+  if (!uid) return null;
+  const safeId = sanitizeFirestoreDocId(
+    event.id || `aud_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    'aud'
+  ).slice(0, 128);
+  const timestampIso = clampString(event.timestampIso, new Date().toISOString(), 64);
+  const actorEmail = clampString(event.actorEmail, 'bench-operator@powerstage.local', 160);
+  const category: CloudOperationalAuditCategory =
+    event.category && VALID_AUDIT_CATEGORIES.has(event.category)
+      ? event.category
+      : 'hardware_action';
+  const action = clampString(event.action, 'hardware_operation', 120);
+  const severity: 'info' | 'warn' | 'critical' =
+    event.severity === 'critical' || event.severity === 'warn' ? event.severity : 'info';
+  const targetDevice = clampOptionalString(event.targetDevice, 160);
+  const outcome: 'success' | 'blocked' | 'failed' =
+    event.outcome === 'blocked' || event.outcome === 'failed' ? event.outcome : 'success';
+  const detail = clampString(event.detail, action, 500);
+
+  const genesisHex = '0'.repeat(64);
+  const prevDigestSha256 = sanitizeSha256(event.prevDigestSha256) || genesisHex;
+  const providedEntryDigest = sanitizeSha256(event.entryDigestSha256);
+  const entryDigestSha256 =
+    providedEntryDigest ||
+    (await computeSha256HexBrowser(
+      JSON.stringify({
+        id: safeId,
+        timestampIso,
+        actorEmail,
+        category,
+        action,
+        severity,
+        targetDevice,
+        outcome,
+        detail,
+        prevDigestSha256,
+      })
+    ));
+
+  const safeShared = Array.isArray(event.sharedWithEmails)
+    ? event.sharedWithEmails
+        .map((e) => clampOptionalString(e, 160).toLowerCase())
+        .filter((e) => e.includes('@'))
+        .slice(0, 25)
+    : [];
+
+  const docPath = `operational_audit_events/${safeId}`;
+  try {
+    await setDoc(doc(db, 'operational_audit_events', safeId), {
+      id: safeId,
+      ownerUid: uid,
+      timestampIso,
+      actorEmail,
+      category,
+      action,
+      severity,
+      targetDevice,
+      outcome,
+      detail,
+      prevDigestSha256,
+      entryDigestSha256,
       ...(safeShared.length > 0 ? { sharedWithEmails: safeShared } : {}),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),

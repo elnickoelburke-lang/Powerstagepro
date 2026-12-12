@@ -13,6 +13,8 @@ import {
   ChevronRight,
   LayoutGrid,
   List,
+  Maximize2,
+  Minimize2,
   Search,
   Sparkles,
   Terminal,
@@ -40,6 +42,8 @@ export interface AllFeaturesMenuViewProps {
   onSelectFeature: (tab: TabKey) => void;
   quickActions: QuickModalMenuAction[];
   onClose?: () => void;
+  isFullScreen?: boolean;
+  onToggleFullScreen?: () => void;
 }
 
 type CategoryFilter = 'all' | 'quick_actions' | WorkspaceGroupId;
@@ -49,6 +53,8 @@ export const AllFeaturesMenuView: React.FC<AllFeaturesMenuViewProps> = ({
   onSelectFeature,
   quickActions,
   onClose,
+  isFullScreen = false,
+  onToggleFullScreen,
 }) => {
   const [query, setQuery] = useState('');
   const [category, setCategory] = useState<CategoryFilter>('all');
@@ -92,19 +98,23 @@ export const AllFeaturesMenuView: React.FC<AllFeaturesMenuViewProps> = ({
     );
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5 text-slate-900 dark:text-slate-100">
+    <div
+      className={`w-full mx-auto px-4 sm:px-6 py-5 sm:py-6 space-y-5 text-slate-900 dark:text-slate-100 ${
+        isFullScreen ? 'max-w-none' : 'max-w-6xl'
+      }`}
+    >
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-4">
         <div className="space-y-1 min-w-0">
           <div className="flex items-center gap-2 text-xs font-semibold text-blue-600 dark:text-blue-400">
-            <List className="w-4 h-4 shrink-0" />
-            <span>Secondary Navigation Directory</span>
+            <LayoutGrid className="w-4 h-4 shrink-0" />
+            <span>Unified Main Menu Directory</span>
           </div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
-            All App Features ({totalCatalogCount})
+          <h1 className="font-[family-name:var(--font-display)] text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-slate-100">
+            All Tools ({totalCatalogCount})
           </h1>
           <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400">
-            Complete categorized index of every workbench, protocol, diagnostic tool, and 1-click workflow in PowerStage Pro.
+            Every workbench, protocol, hardware utility, modal dialog, and 1-click workflow in PowerStage Pro in one searchable place.
           </p>
         </div>
 
@@ -113,7 +123,7 @@ export const AllFeaturesMenuView: React.FC<AllFeaturesMenuViewProps> = ({
             <button
               type="button"
               onClick={() => setViewLayout('list')}
-              className={`px-2.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              className={`px-2.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 viewLayout === 'list'
                   ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
@@ -125,7 +135,7 @@ export const AllFeaturesMenuView: React.FC<AllFeaturesMenuViewProps> = ({
             <button
               type="button"
               onClick={() => setViewLayout('cards')}
-              className={`px-2.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer transition-colors ${
+              className={`px-2.5 py-1.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
                 viewLayout === 'cards'
                   ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-xs'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
@@ -135,13 +145,37 @@ export const AllFeaturesMenuView: React.FC<AllFeaturesMenuViewProps> = ({
               <span>Detailed</span>
             </button>
           </div>
+          {onToggleFullScreen && (
+            <button
+              type="button"
+              onClick={onToggleFullScreen}
+              title={isFullScreen ? 'Exit Full Screen (Esc)' : 'Expand All Tools to Full Screen'}
+              className={`px-3 py-1.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                isFullScreen
+                  ? 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700'
+                  : 'border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200'
+              }`}
+            >
+              {isFullScreen ? (
+                <>
+                  <Minimize2 className="w-3.5 h-3.5" />
+                  <span>Exit Full Screen</span>
+                </>
+              ) : (
+                <>
+                  <Maximize2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                  <span>Full Screen</span>
+                </>
+              )}
+            </button>
+          )}
           {onClose && (
             <button
               type="button"
               onClick={onClose}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold cursor-pointer"
+              className="px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-800 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
             >
-              Back to Home
+              Overview Hub
             </button>
           )}
         </div>
@@ -155,8 +189,8 @@ export const AllFeaturesMenuView: React.FC<AllFeaturesMenuViewProps> = ({
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Filter all features by name, protocol, OEM, or task (e.g. ADB, Knox, QR, Odin, NIST, Termux)..."
-            aria-label="Search all app features"
+            placeholder="Search every tool by name, protocol, OEM, or task (e.g. ADB, Knox, QR, Odin, NIST, Termux, Webhook)..."
+            aria-label="Search all tools"
             className="w-full h-10 pl-10 pr-9 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-sm text-slate-900 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
           />
           {query && (
@@ -214,7 +248,7 @@ export const AllFeaturesMenuView: React.FC<AllFeaturesMenuViewProps> = ({
         </div>
 
         <div className="text-[11px] text-slate-500 dark:text-slate-400">
-          Showing <strong className="text-slate-900 dark:text-slate-100">{visibleCount}</strong> of {totalCatalogCount} features
+          Showing <strong className="text-slate-900 dark:text-slate-100">{visibleCount}</strong> of {totalCatalogCount} tools
         </div>
       </div>
 
@@ -379,7 +413,7 @@ export const AllFeaturesMenuView: React.FC<AllFeaturesMenuViewProps> = ({
       {visibleCount === 0 && (
         <div className="p-10 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-center space-y-2">
           <Terminal className="w-6 h-6 mx-auto text-slate-400" />
-          <div className="font-semibold text-sm">No matching features for &ldquo;{query}&rdquo;</div>
+          <div className="font-semibold text-sm">No matching tools for &ldquo;{query}&rdquo;</div>
           <p className="text-xs text-slate-500 dark:text-slate-400">
             Try clearing your search or switching back to &ldquo;All&rdquo; categories.
           </p>
