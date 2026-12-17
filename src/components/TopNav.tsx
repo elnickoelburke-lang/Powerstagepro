@@ -124,6 +124,7 @@ export type TabKey =
   | 'job-workflows'
   | 'mdm-studio'
   | 'shop-intake'
+  | 'resource-arbitration'
   | 'all-features';
 
 export interface SubTabDefinition {

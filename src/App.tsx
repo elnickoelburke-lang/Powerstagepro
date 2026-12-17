@@ -107,6 +107,8 @@ import { AppleItunesUnpairModal } from './components/AppleItunesUnpairModal';
 import { DualPlaneCommandBarModal } from './components/DualPlaneCommandBarModal';
 import { UnifiedCommandConsole } from './components/UnifiedCommandConsole';
 const SdkOemHubView = React.lazy(() => import('./components/SdkOemHubView').then((m) => ({ default: m.SdkOemHubView })));
+const ResourceArbitrationHub = React.lazy(() => import('./components/ResourceArbitrationHub').then((m) => ({ default: m.ResourceArbitrationHub })));
+const ResourceArbitrationHub = React.lazy(() => import('./components/ResourceArbitrationHub').then((m) => ({ default: m.ResourceArbitrationHub })));
 import { PowerStageApiStudioModal } from './components/PowerStageApiStudioModal';
 import { hotspotControlService } from './utils/hotspotControlService';
 import { HardwareBootRomLabModal } from './components/HardwareBootRomLabModal';
@@ -3366,6 +3368,32 @@ export default function App() {
             targetPlatform={targetPlatform}
             onLogTelemetry={(level, msg, cmd) => addTelemetry(level, 'Device', msg, cmd)}
           />
+        )}
+
+        {/* TAB: UNIFIED RESOURCE ARBITRATION LAYER (URAL v1.0) & CENTRAL APPLICATION BRAIN (CAB) */}
+        {activeTab === 'resource-arbitration' && (
+          <React.Suspense
+            fallback={
+              <div className="p-8 text-center text-xs font-mono text-zinc-500">
+                Loading URAL v1.0 &amp; Central Application Brain…
+              </div>
+            }
+          >
+            <ResourceArbitrationHub />
+          </React.Suspense>
+        )}
+
+        {/* TAB: UNIFIED RESOURCE ARBITRATION LAYER (URAL v1.0) & CENTRAL APPLICATION BRAIN (CAB) */}
+        {activeTab === 'resource-arbitration' && (
+          <React.Suspense
+            fallback={
+              <div className="p-8 text-center text-xs font-mono text-zinc-500">
+                Loading URAL v1.0 &amp; Central Application Brain…
+              </div>
+            }
+          >
+            <ResourceArbitrationHub />
+          </React.Suspense>
         )}
 
         {/* TAB: 1-CLICK JOB WORKFLOWS BUILDER */}

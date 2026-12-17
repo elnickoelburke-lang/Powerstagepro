@@ -65,6 +65,62 @@ const RAW_GROUPS: WorkspaceGroupDefinition[] = [
             keywords: ['master', 'menu', 'all actions', 'foreman', 'gemini', 'brain', 'delivery', 'target', 'test', 'verification', 'diagnostics'],
           },
           {
+            id: 'resource-arbitration',
+            label: 'URAL v1.0 & Central Brain (CAB)',
+            shortTag: 'Arbitration · 8 Capabilities · Shared Contract',
+            description:
+              'Independent Unified Resource Arbitration Layer (URAL v1.0) and Central Application Brain (CAB) serving PowerStagePro, Nexus Control / Omni Control, Strata, SemantLink, and Device Adapters.',
+            plainSummary:
+              'Neutral control plane where CAB decides what should happen and URAL v1.0 safely allocates, shares, migrates, or queues resources without ever stealing active leases.',
+            howToUse:
+              'Open -> Review the Architecture & URAL v1.0 Contract -> Run Multi-Subsystem Intents or dry-run Conflict Arbitrator requests as any client.',
+            subGroupTitle: 'Live Bridges & Consoles',
+            groupId: 'connect',
+            keywords: [
+              'ural',
+              'cab',
+              'central application brain',
+              'resource arbitration',
+              'nexus control',
+              'omni control',
+              'strata',
+              'semantlink',
+              'device adapters',
+              'contract',
+              'conflict detector',
+              'priority scheduler',
+              'recovery coordinator',
+            ],
+          },
+          {
+            id: 'resource-arbitration',
+            label: 'URAL v1.0 & Central Brain (CAB)',
+            shortTag: 'Arbitration · 8 Capabilities · Shared Contract',
+            description:
+              'Independent Unified Resource Arbitration Layer (URAL v1.0) and Central Application Brain (CAB) serving PowerStagePro, Nexus Control / Omni Control, Strata, SemantLink, and Device Adapters.',
+            plainSummary:
+              'Neutral control plane where CAB decides what should happen and URAL v1.0 safely allocates, shares, migrates, or queues resources without ever stealing active leases.',
+            howToUse:
+              'Open -> Review the Architecture & URAL v1.0 Contract -> Run Multi-Subsystem Intents or dry-run Conflict Arbitrator requests as any client.',
+            subGroupTitle: 'Live Bridges & Consoles',
+            groupId: 'connect',
+            keywords: [
+              'ural',
+              'cab',
+              'central application brain',
+              'resource arbitration',
+              'nexus control',
+              'omni control',
+              'strata',
+              'semantlink',
+              'device adapters',
+              'contract',
+              'conflict detector',
+              'priority scheduler',
+              'recovery coordinator',
+            ],
+          },
+          {
             id: 'it-breakthrough',
             label: 'IT Breakthrough Core',
             shortTag: 'HAL · Watchdog · Drift · ECDSA · Triage',

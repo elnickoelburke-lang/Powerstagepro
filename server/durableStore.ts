@@ -179,4 +179,5 @@ export const DURABLE_FILES = {
   SIGNED_CERTIFICATES: 'signed-certificates.json',
   OPERATIONAL_AUDIT: 'operational-audit.json',
   FLEET_WEBHOOKS: 'fleet-webhooks.json',
+  RESOURCE_ARBITRATION: 'resource-arbitration.json',
 } as const;

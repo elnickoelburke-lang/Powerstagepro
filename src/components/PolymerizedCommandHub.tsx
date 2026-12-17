@@ -2008,6 +2008,22 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
                   </button>
                   <button
                     type="button"
+                    onClick={() => onSelectTab('resource-arbitration')}
+                    className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  >
+                    <Cpu className="w-3.5 h-3.5" />
+                    <span>URAL &amp; Central Brain</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab('resource-arbitration')}
+                    className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                  >
+                    <Cpu className="w-3.5 h-3.5" />
+                    <span>URAL &amp; Central Brain</span>
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => onSelectTab('shop-intake')}
                     className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                   >

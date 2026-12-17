@@ -69,6 +69,26 @@ export const GlobalCommandPalette: React.FC<GlobalCommandPaletteProps> = ({
         onSelect: () => onNavigateTab('all-features'),
       },
       {
+        id: 'qa-resource-arbitration',
+        label: 'URAL v1.0 & Central Application Brain (CAB)',
+        subtitle:
+          'Independent Unified Resource Arbitration Layer (8 capabilities, v1.0 contract) & Central Application Brain orchestrator',
+        section: 'Quick Actions',
+        keywords:
+          'ural cab central application brain arbitration layer nexus control omni strata semantlink device adapters contract conflict',
+        onSelect: () => onNavigateTab('resource-arbitration'),
+      },
+      {
+        id: 'qa-resource-arbitration',
+        label: 'URAL v1.0 & Central Application Brain (CAB)',
+        subtitle:
+          'Independent Unified Resource Arbitration Layer (8 capabilities, v1.0 contract) & Central Application Brain orchestrator',
+        section: 'Quick Actions',
+        keywords:
+          'ural cab central application brain arbitration layer nexus control omni strata semantlink device adapters contract conflict',
+        onSelect: () => onNavigateTab('resource-arbitration'),
+      },
+      {
         id: 'qa-shop-intake',
         label: '1-Screen Shop Intake-to-Certificate Wizard',
         subtitle: 'Ticket intake, IMEI lock check, live QC probe, signed ECDSA PDF certificate & customer receipt',

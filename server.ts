@@ -15,6 +15,7 @@ import { createPowerStageApiV1Router } from './server/powerstageApiV1';
 import { createSdkGatewayRouter } from './server/sdkGatewayRouter';
 import { createNetworkTransportRouter } from './server/networkTransportGateway';
 import { createOsiStackRouter } from './server/osiStackGateway';
+import { createResourceArbitrationRouter } from './server/resourceArbitrationRouter';
 import { attachWsSwitchboard } from './server/wsSwitchboard';
 import { dispatchFleetWebhooks } from './server/fleetWebhookEngine';
 import {
@@ -3482,6 +3483,13 @@ app.get('/api/samsung/acme-directory', async (req: Request, res: Response): Prom
     });
   }
 });
+
+// =========================================================================
+// Independent Unified Resource Arbitration Layer & Central Application Brain
+// Mounted BEFORE /api/v1 so PowerStagePro, Nexus Control, Strata, and
+// SemantLink all consume the exact same neutral REST contract.
+// =========================================================================
+app.use('/api/v1/arbitration', createResourceArbitrationRouter());
 
 // =========================================================================
 // PowerStage Pro Custom REST API v1 (/api/v1/*)
