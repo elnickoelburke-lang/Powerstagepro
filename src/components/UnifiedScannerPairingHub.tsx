@@ -481,21 +481,25 @@ export const UnifiedScannerPairingHub: React.FC<UnifiedScannerPairingHubProps> =
             })
           : null;
 
+        let inFlight = false;
         timer = window.setInterval(async () => {
+          if (cancelled || inFlight) return;
           const video = videoRef.current;
           const canvas = canvasRef.current;
           if (!video || !canvas || video.readyState < 2) return;
-          const w = video.videoWidth || 640;
-          const h = video.videoHeight || 480;
-          canvas.width = w;
-          canvas.height = h;
-          const ctx = canvas.getContext('2d');
-          if (!ctx) return;
-          ctx.drawImage(video, 0, 0, w, h);
-
+          inFlight = true;
           try {
+            const w = video.videoWidth || 640;
+            const h = video.videoHeight || 480;
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext('2d');
+            if (!ctx) return;
+            ctx.drawImage(video, 0, 0, w, h);
+
             if (detector) {
               const codes = await detector.detect(canvas);
+              if (cancelled) return;
               if (codes && codes.length > 0 && codes[0].rawValue) {
                 setScannedValue(String(codes[0].rawValue));
                 return;
@@ -503,11 +507,13 @@ export const UnifiedScannerPairingHub: React.FC<UnifiedScannerPairingHubProps> =
             }
             const imgData = ctx.getImageData(0, 0, w, h);
             const qr = jsQR(imgData.data, w, h);
-            if (qr?.data) {
+            if (!cancelled && qr?.data) {
               setScannedValue(qr.data);
             }
           } catch {
             // Keep scanning frame-by-frame
+          } finally {
+            inFlight = false;
           }
         }, 350);
       } catch (err: any) {
@@ -521,6 +527,9 @@ export const UnifiedScannerPairingHub: React.FC<UnifiedScannerPairingHubProps> =
     return () => {
       cancelled = true;
       if (timer !== null) window.clearInterval(timer);
+      if (videoRef.current) {
+        videoRef.current.srcObject = null;
+      }
       if (stream) stream.getTracks().forEach((t) => t.stop());
     };
   }, [activeTrack, cameraActive]);

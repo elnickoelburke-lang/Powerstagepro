@@ -180,7 +180,10 @@ import {
   type UnifiedBridgeChannelId,
   type UnifiedConsoleBridgeSnapshot,
 } from './utils/unifiedConsoleBridge';
-import { loadHostBridgeConfig } from './utils/dualPlaneCommandBus';
+import {
+  loadHostBridgeConfig,
+  shouldAllowSilentLocalBridgeProbe,
+} from './utils/dualPlaneCommandBus';
 import {
   extractRunnableCustomScriptLines,
   loadCustomScripts,
@@ -893,15 +896,26 @@ export default function App() {
 
   // Startup Console Bridge probe, autonomous local bridge pair, & saved-bridge auto-reconnect
   useEffect(() => {
+    const savedGatePrefs = loadBridgeGatePreferences();
+    const shouldProbeLocalOnStartup =
+      savedGatePrefs.lastVerifiedChannel === 'host_bridge' ||
+      shouldAllowSilentLocalBridgeProbe(loadHostBridgeConfig().url);
+
     if (urlLabParams.hasExplicitTab) {
       setBridgeGateStatus('unlocked_verified');
-      void unifiedConsoleBridge.autoPickBestChannel({ connectLocalIfNeeded: true, preferExisting: true });
+      void unifiedConsoleBridge.autoPickBestChannel({
+        connectLocalIfNeeded: shouldProbeLocalOnStartup,
+        preferExisting: true,
+      });
       return;
     }
 
     let cancelled = false;
     void unifiedConsoleBridge
-      .autoPickBestChannel({ connectLocalIfNeeded: true, preferExisting: true })
+      .autoPickBestChannel({
+        connectLocalIfNeeded: shouldProbeLocalOnStartup,
+        preferExisting: true,
+      })
       .then(() => attemptStartupAutoReconnect())
       .then((res) => {
         if (cancelled) return;

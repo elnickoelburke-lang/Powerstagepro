@@ -3529,6 +3529,15 @@ app.use(
   })
 );
 
+// Structured JSON 404 fallback for unknown /api/* routes (prevents SPA HTML leaking to API callers)
+app.use('/api', (req: Request, res: Response) => {
+  res.status(404).json({
+    ok: false,
+    error: `API endpoint not found: ${req.method} ${req.originalUrl}`,
+    code: 'NOT_FOUND',
+  });
+});
+
 // Express Error Middleware (captures malformed JSON body or unhandled route throws)
 app.use((err: any, req: Request, res: Response, _next: express.NextFunction) => {
   const status = typeof err?.status === 'number' ? err.status : 500;
@@ -3546,6 +3555,26 @@ app.use((err: any, req: Request, res: Response, _next: express.NextFunction) => 
     res.status(status).json({ error: message, code: err?.name || 'EXPRESS_ERROR' });
   }
 });
+
+const DEV_WEB_MANIFEST = {
+  id: '/',
+  name: 'PowerStage Pro - Hardware Staging & Forensics',
+  short_name: 'PowerStage',
+  description:
+    'Enterprise hardware staging, NIST SP 800-88 sanitization, WebUSB flashing, iOS provisioning, and DFIR forensics.',
+  theme_color: '#f8fafc',
+  background_color: '#f8fafc',
+  display: 'standalone',
+  display_override: ['standalone', 'minimal-ui'],
+  start_url: '/',
+  scope: '/',
+  categories: ['utilities', 'productivity', 'developer'],
+  icons: [
+    { src: '/pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+    { src: '/pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+    { src: '/pwa-maskable-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+  ],
+};
 
 // Setup Vite Development Server or Serve Production Static Files
 async function startServer() {
@@ -3571,6 +3600,12 @@ async function startServer() {
       res.sendFile(path.join(distPath, 'index.html'));
     });
   } else {
+    app.get('/manifest.webmanifest', (_req, res) => {
+      res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-cache');
+      res.status(200).send(JSON.stringify(DEV_WEB_MANIFEST, null, 2));
+    });
+
     const { createServer: createViteServer } = await import('vite');
     const vitePromise = createViteServer({
       server: { middlewareMode: true, hmr: false },

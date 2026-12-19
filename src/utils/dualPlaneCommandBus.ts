@@ -116,6 +116,37 @@ export interface DualPlaneMacro {
 export const DEFAULT_HOST_BRIDGE_PORT = 8765;
 export const DEFAULT_HOST_BRIDGE_URL = `http://127.0.0.1:${DEFAULT_HOST_BRIDGE_PORT}`;
 const HOST_BRIDGE_STORAGE_KEY = 'powerstage_host_bridge_v1';
+const HOST_BRIDGE_VERIFIED_KEY = 'powerstage_host_bridge_ever_verified_v1';
+
+function isLoopbackHttpUrl(url: string): boolean {
+  return /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/i.test(url.trim());
+}
+
+function isRunningOnLocalhostPage(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  return host === 'localhost' || host === '127.0.0.1' || host === '::1';
+}
+
+export function markHostBridgeVerified(): void {
+  try {
+    localStorage.setItem(HOST_BRIDGE_VERIFIED_KEY, '1');
+  } catch {
+    // ignore storage failures
+  }
+}
+
+export function shouldAllowSilentLocalBridgeProbe(baseUrl: string): boolean {
+  if (sharedHostWsClient.isReady()) return true;
+  if (isRunningOnLocalhostPage()) return true;
+  // Non-loopback URLs (e.g., user-configured HTTPS Cloudflare tunnel) are explicitly user-provided
+  if (!isLoopbackHttpUrl(baseUrl)) return true;
+  try {
+    return localStorage.getItem(HOST_BRIDGE_VERIFIED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
 
 function generateDefaultBridgeToken(): string {
   try {
@@ -176,6 +207,9 @@ export function saveHostBridgeConfig(cfg: HostBridgeConfig): void {
         token: cfg.token.trim(),
       })
     );
+    if (sanitized && !isLoopbackHttpUrl(sanitized)) {
+      markHostBridgeVerified();
+    }
   } catch {
     // ignore
   }
@@ -434,6 +468,7 @@ export async function autoConnectLocalBridge(
   const baseUrl = normalizeHostBridgeUrl(activeCfg.url || '') || DEFAULT_HOST_BRIDGE_URL;
   const token = (activeCfg.token || '').trim();
   const silent = options.silent ?? true;
+  const force = Boolean(options.force);
 
   if (sharedHostWsClient.isReady()) {
     const snap = sharedHostWsClient.getSnapshot();
@@ -448,10 +483,21 @@ export async function autoConnectLocalBridge(
     };
   }
 
+  // On hosted HTTPS previews where no local Host Companion Bridge has ever been verified,
+  // skip speculative loopback WebSocket/HTTP probes during silent background checks so the
+  // browser console stays clean of ERR_CONNECTION_REFUSED noise until the user explicitly connects.
+  if (silent && !force && !shouldAllowSilentLocalBridgeProbe(baseUrl)) {
+    return {
+      online: false,
+      error: `Host Companion Bridge idle (${baseUrl}). Click Connect or Scan to probe.`,
+    };
+  }
+
   // Try WebSocket / Switchboard relay on configured endpoint first
   const wsTimeout = options.wsTimeoutMs ?? (silent ? 1100 : 2000);
   const wsProbe = await sharedHostWsClient.connect(baseUrl, token, wsTimeout);
   if (wsProbe.connected && wsProbe.authenticated) {
+    markHostBridgeVerified();
     return {
       online: true,
       resolvedUrl: baseUrl,
@@ -476,6 +522,7 @@ export async function autoConnectLocalBridge(
     if (latestCfg.url !== resolvedUrl) {
       saveHostBridgeConfig({ url: resolvedUrl, token: latestCfg.token });
     }
+    markHostBridgeVerified();
     // Upgrade cleanly to live WebSocket RPC now that token + URL are verified
     await sharedHostWsClient.connect(resolvedUrl, latestCfg.token, 1600).catch(() => null);
     return {
@@ -488,6 +535,7 @@ export async function autoConnectLocalBridge(
   // If browser runs on local http://localhost:3000 or 127.0.0.1:3000, use same-origin local adapter
   const localAdapter = await probeLocalDevServerBridge(900);
   if (localAdapter?.online) {
+    markHostBridgeVerified();
     return localAdapter;
   }
 
@@ -543,6 +591,12 @@ export async function pingHostBridge(
   const cacheKey = `${baseUrl}|${token}`;
 
   if (silent && !force) {
+    if (!shouldAllowSilentLocalBridgeProbe(baseUrl)) {
+      return {
+        online: false,
+        error: `Host Companion Bridge idle (${baseUrl}). Click Connect or Scan to probe.`,
+      };
+    }
     const cached = negativeHostPingCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
       return cached.status;

@@ -63,14 +63,48 @@ function safeTimingEqual(a: string, b: string): boolean {
 }
 
 function isSameOriginBrowserRequest(req: Request): boolean {
-  const origin = (req.get('origin') || '').trim();
-  const host = (req.get('x-forwarded-host') || req.get('host') || '').trim();
-  if (!origin || !host) return false;
-  try {
-    return new URL(origin).host.toLowerCase() === host.toLowerCase();
-  } catch {
-    return false;
+  const expectedHosts = new Set<string>();
+  for (const raw of [req.get('x-forwarded-host'), req.get('host')]) {
+    if (!raw) continue;
+    const first = raw.split(',')[0].trim().toLowerCase();
+    if (first) expectedHosts.add(first);
   }
+  const appUrl = (process.env.APP_URL || '').trim();
+  if (appUrl) {
+    try {
+      expectedHosts.add(new URL(appUrl).host.toLowerCase());
+    } catch {
+      // ignore invalid APP_URL
+    }
+  }
+  if (expectedHosts.size === 0) return false;
+
+  const origin = (req.get('origin') || '').trim();
+  if (origin) {
+    try {
+      return expectedHosts.has(new URL(origin).host.toLowerCase());
+    } catch {
+      return false;
+    }
+  }
+
+  const referer = (req.get('referer') || '').trim();
+  if (referer) {
+    try {
+      return expectedHosts.has(new URL(referer).host.toLowerCase());
+    } catch {
+      return false;
+    }
+  }
+
+  if (
+    (req.method === 'GET' || req.method === 'HEAD') &&
+    (req.get('sec-fetch-site') || '').trim().toLowerCase() === 'same-origin'
+  ) {
+    return true;
+  }
+
+  return false;
 }
 
 function requireArbitrationMutationAuth(req: Request, res: Response, next: NextFunction): any {

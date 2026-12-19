@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: Apache-2.0
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import { 
   OEMProfile, 
   DeviceAdminState, 
@@ -47,7 +47,9 @@ import { InstantAdbWorkbench } from './InstantAdbWorkbench';
 import { ZeroAdbWorkbench } from './ZeroAdbWorkbench';
 import { AnimatedSuccessCheckmark } from './AnimatedSuccessCheckmark';
 import { CloudFleetInventorySection } from './CloudFleetInventorySection';
-import { EnterpriseUemSuperSuite } from './EnterpriseUemSuperSuite';
+const EnterpriseUemSuperSuite = React.lazy(() =>
+  import('./EnterpriseUemSuperSuite').then((m) => ({ default: m.EnterpriseUemSuperSuite }))
+);
 import { sharedWebUsbAdb } from '../utils/webUsbAdbTransport';
 import { sharedWebUsbFastboot } from '../utils/webUsbFastbootTransport';
 import { sharedHostWsClient } from '../utils/hostWebSocketClient';
@@ -1096,12 +1098,20 @@ export function DeviceStagingHub({
       {/* TAB 2: MULTI-UEM POLICY BRIDGE */}
       {activeWorkbenchTab === 'uem_bridge' && (
         <div id="uem-suite" className="scroll-mt-20">
-          <EnterpriseUemSuperSuite
-            selectedProfile={selectedProfile}
-            usbConnected={usbConnected}
-            onOpenSixTapQr={() => setShowSixTapQrModal(true)}
-            onLogTelemetry={onLogTelemetry}
-          />
+          <Suspense
+            fallback={
+              <div className="rounded-3xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+                Loading Multi-UEM Policy Bridge...
+              </div>
+            }
+          >
+            <EnterpriseUemSuperSuite
+              selectedProfile={selectedProfile}
+              usbConnected={usbConnected}
+              onOpenSixTapQr={() => setShowSixTapQrModal(true)}
+              onLogTelemetry={onLogTelemetry}
+            />
+          </Suspense>
         </div>
       )}
 

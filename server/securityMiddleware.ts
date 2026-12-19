@@ -158,10 +158,10 @@ export function strictOriginCorsMiddleware(
   }
 
   res.setHeader('Access-Control-Allow-Origin', origin);
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS');
   res.setHeader(
     'Access-Control-Allow-Headers',
-    'Content-Type, Authorization, X-API-Key, Stripe-Signature'
+    'Content-Type, Authorization, X-API-Key, X-PowerStage-Client, X-PowerStage-Key, X-PowerStage-Token, Stripe-Signature'
   );
   res.setHeader('Access-Control-Max-Age', '600');
 
