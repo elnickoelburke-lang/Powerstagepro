@@ -54,6 +54,7 @@ import {
   ALL_WORKSPACE_TOOLS,
   WORKSPACE_GROUPS,
   findGroupForTab,
+  findSubGroupForTab,
   findToolEntry,
   type WorkspaceGroupId,
 } from '../constants/workspaceCatalog';
@@ -530,9 +531,9 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [railFilter, setRailFilter] = useState<RailFilterMode>('all');
   const [expandedGroups, setExpandedGroups] = useState<Record<CategoryRowId, boolean>>({
-    quick_actions: true,
+    quick_actions: false,
     connect: true,
-    stage: true,
+    stage: false,
     hardware: false,
     fleet: false,
     compliance: false,
@@ -689,10 +690,21 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jumpRequest]);
 
-  // Reset center stage scroll to top whenever switching active station
+  // Reset center stage scroll and keep only the active category expanded in the rail
   useEffect(() => {
     if (stageScrollRef.current) {
       stageScrollRef.current.scrollTop = 0;
+    }
+    if (activeTab !== 'master-menu' && activeTab !== 'all-features') {
+      const grp = findGroupForTab(activeTab);
+      setExpandedGroups({
+        quick_actions: false,
+        connect: grp.id === 'connect',
+        stage: grp.id === 'stage',
+        hardware: grp.id === 'hardware',
+        fleet: grp.id === 'fleet',
+        compliance: grp.id === 'compliance',
+      });
     }
   }, [activeTab]);
 
@@ -1532,8 +1544,39 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
         )}
       </div>
 
-      {/* Compact Bound Workspace Utilities (Theme, Zoom, Link History, Terms) */}
+      {/* Compact Bound Workspace Utilities (Commercial, Audit, Reset, Link History, Theme, Zoom) */}
       <div className="px-2.5 py-2 border-t border-slate-200 dark:border-slate-800 space-y-1.5 shrink-0 bg-slate-50/50 dark:bg-slate-900/40">
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[11px] text-slate-500 dark:text-slate-400">
+          <button
+            type="button"
+            onClick={() => unifiedLifecycleTrigger.openForChannel('auto')}
+            className="hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+          >
+            Reset &amp; Provision
+          </button>
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={() => {
+              setWorkshopOpsTab('audit');
+              setWorkshopOpsOpen(true);
+            }}
+            className="hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+          >
+            Audit &amp; Safety
+          </button>
+          <span aria-hidden="true">·</span>
+          <button
+            type="button"
+            onClick={() => {
+              setStorefrontSection('beta');
+              setStorefrontOpen(true);
+            }}
+            className="hover:text-slate-900 dark:hover:text-slate-100 cursor-pointer"
+          >
+            Storefront
+          </button>
+        </div>
         <div className="flex items-center justify-between gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
           <button
             type="button"
@@ -1657,6 +1700,7 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
         }
       >
         {/* Integrated HUD Context & Target Bar */}
+        {/* Streamlined Bench Context Bar (Target Device + Scanner + Quick Jump + Primary Action) */}
         {!stageFullScreen && (
         <div className="px-3 sm:px-4 py-2 border-b border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <div className="flex flex-wrap items-center gap-2 min-w-0">
@@ -1672,10 +1716,10 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
               }}
               className={`${
                 desktopRailCollapsed ? 'inline-flex' : 'inline-flex lg:hidden'
-              } min-h-[44px] sm:min-h-0 sm:h-8 px-3 sm:px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold items-center gap-1.5 cursor-pointer shrink-0`}
+              } min-h-[40px] sm:min-h-0 sm:h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-semibold items-center gap-1.5 cursor-pointer shrink-0`}
             >
               <PanelLeftOpen className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>All Features</span>
+              <span>Categories</span>
             </button>
 
             {/* Target Platform Segmented Control */}
@@ -1683,7 +1727,7 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeTargetPlatform('android')}
-                className={`min-h-[38px] sm:min-h-0 sm:h-7 px-3 sm:px-2.5 rounded-md text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                className={`min-h-[34px] sm:min-h-0 sm:h-7 px-2.5 rounded-md text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                   targetPlatform === 'android'
                     ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
@@ -1694,7 +1738,7 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
               <button
                 type="button"
                 onClick={() => onChangeTargetPlatform('ios')}
-                className={`min-h-[38px] sm:min-h-0 sm:h-7 px-3 sm:px-2.5 rounded-md text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
+                className={`min-h-[34px] sm:min-h-0 sm:h-7 px-2.5 rounded-md text-xs font-semibold cursor-pointer transition-colors whitespace-nowrap ${
                   targetPlatform === 'ios'
                     ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-slate-100 shadow-2xs'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
@@ -1712,7 +1756,7 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
                   const match = allOemProfiles.find((p) => p.id === e.target.value);
                   if (match) onSelectOem(match);
                 }}
-                className="min-h-[44px] sm:min-h-0 sm:h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs font-medium text-slate-900 dark:text-slate-100 max-w-[200px] sm:max-w-[250px] truncate"
+                className="min-h-[40px] sm:min-h-0 sm:h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 text-xs font-medium text-slate-900 dark:text-slate-100 max-w-[200px] sm:max-w-[240px] truncate"
               >
                 {allOemProfiles.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -1726,7 +1770,7 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
               type="button"
               onClick={onAutoDetectUsb}
               disabled={isDetectingUsbOs}
-              className="min-h-[44px] sm:min-h-0 sm:h-8 px-3 sm:px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer shrink-0"
+              className="min-h-[40px] sm:min-h-0 sm:h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
               <Usb className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
               <span className="hidden sm:inline">{isDetectingUsbOs ? 'Detecting…' : 'Detect USB'}</span>
@@ -1734,62 +1778,19 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
 
             <button
               type="button"
-              onClick={() => setOsiScannerOpen(true)}
-              className="min-h-[44px] sm:min-h-0 sm:h-8 px-3 sm:px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              onClick={() => onSelectTab('scanner-pairing')}
+              className={`min-h-[40px] sm:min-h-0 sm:h-8 px-2.5 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors ${
+                activeTab === 'scanner-pairing'
+                  ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300'
+                  : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-800 dark:text-slate-200'
+              }`}
             >
               <Radar className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>Scan 7 OSI Layers</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setCommercialModalTab('installers');
-                setCommercialModalOpen(true);
-              }}
-              className="min-h-[44px] sm:min-h-0 sm:h-8 px-3 sm:px-2.5 rounded-lg border border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/50 dark:bg-emerald-950/25 hover:bg-emerald-100/70 dark:hover:bg-emerald-950/50 text-xs font-semibold text-slate-900 dark:text-slate-100 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Briefcase className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-              <span>Commercial &amp; Certs</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setStorefrontSection('beta');
-                setStorefrontOpen(true);
-              }}
-              className="min-h-[44px] sm:min-h-0 sm:h-8 px-3 sm:px-2.5 rounded-lg border border-blue-200 dark:border-blue-900/70 bg-blue-50/50 dark:bg-blue-950/25 hover:bg-blue-100/70 dark:hover:bg-blue-950/50 text-xs font-semibold text-slate-900 dark:text-slate-100 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Rocket className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>Storefront &amp; Beta</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                setWorkshopOpsTab('audit');
-                setWorkshopOpsOpen(true);
-              }}
-              className="min-h-[44px] sm:min-h-0 sm:h-8 px-3 sm:px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <ShieldCheck className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>Audit &amp; Safety</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => window.dispatchEvent(new CustomEvent('powerstage:open-command-palette'))}
-              title="Open Quick Jump Command Palette (Ctrl+K)"
-              className="min-h-[44px] sm:min-h-0 sm:h-8 px-3 sm:px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
-            >
-              <Search className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
-              <span>Quick Jump</span>
-              <span className="hidden md:inline font-mono text-[10px] text-slate-400">Ctrl+K</span>
+              <span>Scanner &amp; Pairing</span>
             </button>
           </div>
 
-          {/* Live Unboxed Posture Metadata + Primary Action */}
+          {/* Live Unboxed Posture Metadata + Quick Jump + Primary Action */}
           <div className="flex flex-wrap items-center gap-2 text-xs">
             <div className="hidden xl:flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
               <span className={liveChannels.length > 0 ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : ''}>
@@ -1819,21 +1820,23 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
 
             <button
               type="button"
-              onClick={() => unifiedLifecycleTrigger.openForChannel('auto')}
-              className="min-h-[44px] sm:min-h-0 sm:h-8 px-3 sm:px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-semibold text-slate-800 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
+              onClick={() => window.dispatchEvent(new CustomEvent('powerstage:open-command-palette'))}
+              title="Open Quick Jump Command Palette (Ctrl+K)"
+              className="min-h-[40px] sm:min-h-0 sm:h-8 px-2.5 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-200 inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0"
             >
-              <RotateCcw className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-              <span>Reset &amp; Provision</span>
+              <Search className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
+              <span className="hidden sm:inline">Search</span>
+              <span className="hidden md:inline font-mono text-[10px] text-slate-400">Ctrl+K</span>
             </button>
 
             <button
               type="button"
               onClick={() => void runUnifiedConnectAndElevate()}
               disabled={isConverging}
-              className="min-h-[44px] sm:min-h-0 sm:h-8 px-3.5 sm:px-3 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
+              className="min-h-[40px] sm:min-h-0 sm:h-8 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap shrink-0 transition-colors"
             >
               <Zap className="w-3.5 h-3.5" />
-              <span>{isConverging ? 'Connecting…' : '1-Click Connect & Elevate'}</span>
+              <span>{isConverging ? 'Connecting…' : 'Connect & Elevate'}</span>
             </button>
           </div>
         </div>
@@ -1853,105 +1856,150 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
           </div>
         )}
 
-        {/* Multi-Station Live Tab Bar (Switch Instantly Between Open Workbenches Inside the Single Screen) */}
-        <div className="px-3 sm:px-4 h-9 border-b border-slate-200 dark:border-slate-800 bg-slate-100/70 dark:bg-slate-900/60 flex items-center gap-1 overflow-x-auto shrink-0">
-          <button
-            type="button"
-            onClick={() => onSelectTab('master-menu')}
-            className={`h-7 px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-              activeTab === 'master-menu'
-                ? 'bg-white dark:bg-slate-950 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-slate-800'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-            }`}
-          >
-            <Home className="w-3.5 h-3.5" />
-            <span>Overview Hub</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onSelectTab('all-features')}
-            className={`h-7 px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-              activeTab === 'all-features'
-                ? 'bg-white dark:bg-slate-950 text-blue-600 dark:text-blue-400 border border-slate-200 dark:border-slate-800'
-                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
-            }`}
-          >
-            <LayoutGrid className="w-3.5 h-3.5" />
-            <span>All Tools</span>
-          </button>
-
-          {openStationTabs
-            .filter((t) => t !== 'master-menu' && t !== 'all-features')
-            .map((tabId) => {
-              const tool = findToolEntry(tabId);
-              const label = tool?.label || tabId;
-              const isCurrent = activeTab === tabId;
-              return (
-                <div
-                  key={tabId}
-                  className={`h-7 pl-2.5 pr-1 rounded-md text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors ${
-                    isCurrent
-                      ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 font-semibold border border-slate-200 dark:border-slate-800'
-                      : 'text-slate-600 dark:text-slate-400 hover:bg-white/60 dark:hover:bg-slate-800/70'
-                  }`}
-                >
-                  <button
-                    type="button"
-                    onClick={() => onSelectTab(tabId)}
-                    className="cursor-pointer truncate max-w-[160px]"
-                  >
-                    {label}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onCloseStationTab(tabId);
-                    }}
-                    aria-label={`Close ${label} tab`}
-                    className="p-0.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer"
-                  >
-                    <X className="w-3 h-3" />
-                  </button>
-                </div>
-              );
-            })}
-
-          <div className="ml-auto flex items-center gap-2 whitespace-nowrap shrink-0 pl-3">
-            <div className="hidden md:flex items-center gap-2 text-[11px] text-slate-500 dark:text-slate-400">
-              <span>{activeStationMeta.group}</span>
-              <span aria-hidden="true">/</span>
-              <span className="font-mono text-slate-700 dark:text-slate-300">
-                {activeStationMeta.shortTag}
-              </span>
-            </div>
+        {/* Mobile Category Tabs Strip (visible below md where header tabs hide) */}
+        {!stageFullScreen && (
+          <div className="md:hidden px-3 py-1.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900/60 flex items-center gap-1.5 overflow-x-auto shrink-0">
             <button
               type="button"
-              onClick={() => setStageFullScreen((v) => !v)}
-              aria-label={stageFullScreen ? 'Exit full screen' : 'Expand active tab to full screen'}
-              title={stageFullScreen ? 'Exit Full Screen (Esc)' : 'Expand to Full Screen'}
-              className={`h-7 px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                stageFullScreen
-                  ? 'bg-blue-600 hover:bg-blue-700 text-white'
-                  : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+              onClick={() => onSelectTab('master-menu')}
+              className={`h-7 px-2.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                activeTab === 'master-menu'
+                  ? 'bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-950'
+                  : 'text-slate-600 dark:text-slate-400'
               }`}
             >
-              {stageFullScreen ? (
-                <>
-                  <Minimize2 className="w-3.5 h-3.5" />
-                  <span>Exit Full Screen</span>
-                  <span className="hidden sm:inline font-mono text-[10px] opacity-80">Esc</span>
-                </>
-              ) : (
-                <>
-                  <Maximize2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                  <span className="hidden sm:inline">Full Screen</span>
-                </>
-              )}
+              Home
             </button>
+            {WORKSPACE_GROUPS.map((group) => {
+              const isSelected =
+                activeTab !== 'master-menu' &&
+                activeTab !== 'all-features' &&
+                findGroupForTab(activeTab).id === group.id;
+              return (
+                <button
+                  key={`mob-cat:${group.id}`}
+                  type="button"
+                  onClick={() => onSelectTab(group.defaultTab)}
+                  className={`h-7 px-2.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                    isSelected
+                      ? 'bg-blue-600 text-white'
+                      : 'text-slate-600 dark:text-slate-400 hover:bg-white dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {group.shortTitle}
+                </button>
+              );
+            })}
           </div>
-        </div>
+        )}
+
+        {/* Categorized Sub-Category & Sub-Tab Strip (replaces flat wall of open tabs when inside a category) */}
+        {activeTab !== 'master-menu' && activeTab !== 'all-features' && (() => {
+          const currentGroup = findGroupForTab(activeTab);
+          const currentSubGroup = findSubGroupForTab(activeTab) ?? currentGroup.subGroups[0];
+          return (
+            <div className="border-b border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/50 shrink-0">
+              {/* Row 1: Category Breadcrumb + Sub-Category Segmented Tabs + Full Screen */}
+              <div className="px-3 sm:px-5 py-1.5 border-b border-slate-200/70 dark:border-slate-800/70 flex items-center justify-between gap-3 overflow-x-auto">
+                <div className="flex items-center gap-2 min-w-0 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => onSelectTab('master-menu')}
+                    className="h-7 px-2 rounded-md text-xs font-medium text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-200/60 dark:hover:bg-slate-800 inline-flex items-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Home className="w-3.5 h-3.5" />
+                    <span className="hidden sm:inline">Categories</span>
+                  </button>
+                  <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">/</span>
+                  <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 whitespace-nowrap shrink-0">
+                    {currentGroup.title}
+                  </span>
+                  <span className="text-slate-300 dark:text-slate-700 hidden sm:inline" aria-hidden="true">·</span>
+                  {/* Sub-Category Switcher */}
+                  <div
+                    role="tablist"
+                    aria-label={`${currentGroup.title} sub-categories`}
+                    className="inline-flex items-center gap-1 p-0.5 rounded-lg bg-slate-200/70 dark:bg-slate-800/80 shrink-0"
+                  >
+                    {currentGroup.subGroups.map((sg) => {
+                      const isActiveSg = currentSubGroup?.id === sg.id;
+                      const firstTool = sg.tools[0];
+                      return (
+                        <button
+                          key={sg.id}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActiveSg}
+                          onClick={() => firstTool && onSelectTab(firstTool.id)}
+                          className={`h-6 px-2.5 rounded-md text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                            isActiveSg
+                              ? 'bg-white dark:bg-slate-950 text-blue-600 dark:text-blue-400 shadow-2xs'
+                              : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                          }`}
+                        >
+                          {sg.title}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setStageFullScreen((v) => !v)}
+                  aria-label={stageFullScreen ? 'Exit full screen' : 'Expand active tab to full screen'}
+                  title={stageFullScreen ? 'Exit Full Screen (Esc)' : 'Expand to Full Screen'}
+                  className={`h-7 px-2.5 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                    stageFullScreen
+                      ? 'bg-blue-600 hover:bg-blue-700 text-white'
+                      : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200'
+                  }`}
+                >
+                  {stageFullScreen ? (
+                    <>
+                      <Minimize2 className="w-3.5 h-3.5" />
+                      <span>Exit Full Screen</span>
+                    </>
+                  ) : (
+                    <>
+                      <Maximize2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                      <span className="hidden sm:inline">Full Screen</span>
+                    </>
+                  )}
+                </button>
+              </div>
+
+              {/* Row 2: Sub-Tabs inside the active Sub-Category */}
+              {currentSubGroup && (
+                <div
+                  role="tablist"
+                  aria-label={`${currentSubGroup.title} screens`}
+                  className="px-3 sm:px-5 h-9 flex items-center gap-1 overflow-x-auto bg-white dark:bg-slate-950"
+                >
+                  {currentSubGroup.tools.map((tool) => {
+                    const isToolActive = activeTab === tool.id;
+                    return (
+                      <button
+                        key={tool.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isToolActive}
+                        onClick={() => onSelectTab(tool.id)}
+                        className={`h-7 px-3 rounded-md text-xs font-medium whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
+                          isToolActive
+                            ? 'bg-blue-600 text-white font-semibold'
+                            : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-900 hover:text-slate-900 dark:hover:text-slate-100'
+                        }`}
+                      >
+                        {tool.label}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* Center Live Viewport Canvas */}
         <div
@@ -1967,95 +2015,118 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
                 <div className="space-y-1">
                   <div className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-2">
                     <span className="font-medium text-blue-600 dark:text-blue-400">
-                      Unified Single-Screen Command Station
+                      Organized Workspace Directory
                     </span>
                     <span aria-hidden="true">·</span>
-                    <span className="font-mono tabular-nums">{totalFeatureCount} fused features</span>
+                    <span className="font-mono tabular-nums">{WORKSPACE_GROUPS.length} categories</span>
                     <span aria-hidden="true">·</span>
                     <span>
                       {selectedOem.manufacturer} {selectedOem.name}
                     </span>
                   </div>
                   <h1 className="font-[family-name:var(--font-display)] text-2xl font-semibold tracking-tight text-slate-900 dark:text-slate-100">
-                    PowerStage Master Hub
+                    Choose a Workspace Category
                   </h1>
                   <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-400 max-w-2xl">
-                    Every workbench, protocol, 1-click workflow, live shell, and telemetry feed runs directly inside this single screen. Select any station from the rail or below to open it inline.
+                    Every screen is grouped into focused tabs and sub-tabs — connections &amp; scanning, staging &amp; permissions, flashing &amp; wiping, fleet labs, and compliance.
                   </p>
                 </div>
 
                 <div className="flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
-                    onClick={() => setStageFullScreen((v) => !v)}
-                    className={`h-8 px-3 rounded-lg border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                      stageFullScreen
-                        ? 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700'
-                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-800 dark:text-slate-200'
-                    }`}
+                    onClick={() => onSelectTab('scanner-pairing')}
+                    className="h-8 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                   >
-                    {stageFullScreen ? (
-                      <>
-                        <Minimize2 className="w-3.5 h-3.5" />
-                        <span>Exit Full Screen</span>
-                      </>
-                    ) : (
-                      <>
-                        <Maximize2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                        <span>Full Screen</span>
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSelectTab('resource-arbitration')}
-                    className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                  >
-                    <Cpu className="w-3.5 h-3.5" />
-                    <span>URAL &amp; Central Brain</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSelectTab('resource-arbitration')}
-                    className="h-8 px-3 rounded-lg bg-slate-900 hover:bg-slate-800 dark:bg-slate-100 dark:hover:bg-white text-white dark:text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                  >
-                    <Cpu className="w-3.5 h-3.5" />
-                    <span>URAL &amp; Central Brain</span>
+                    <Radar className="w-3.5 h-3.5" />
+                    <span>Scanner &amp; Pairing</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => onSelectTab('shop-intake')}
-                    className="h-8 px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                    className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    <ClipboardCheck className="w-3.5 h-3.5" />
-                    <span>Shop Intake Wizard</span>
+                    <ClipboardCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>Shop Intake</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => onSelectTab('all-features')}
-                    className="h-8 px-3 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
+                    className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    <LayoutGrid className="w-3.5 h-3.5" />
+                    <LayoutGrid className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                     <span>All Tools ({allToolsDirectoryCount})</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSelectTab('command-console')}
-                    className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <Terminal className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                    <span>Console Bridge</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSelectTab('staging')}
-                    className="h-8 px-3 rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-                  >
-                    <Smartphone className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                    <span>Staging Hub</span>
                   </button>
                 </div>
               </div>
+
+              {/* 5 Structured Top-Level Category Cards (Each with Direct Sub-Category Entry Points) */}
+              <section className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {WORKSPACE_GROUPS.map((group) => {
+                  const Icon = GROUP_ICONS[group.id] || Layers;
+                  const totalTools = group.subGroups.reduce((acc, sg) => acc + sg.tools.length, 0);
+                  return (
+                    <div
+                      key={`cat-card:${group.id}`}
+                      className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 p-5 flex flex-col justify-between gap-4"
+                    >
+                      <div className="space-y-3">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="space-y-1 min-w-0">
+                            <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+                              {group.indexLabel} · {group.subGroups.length} sub-categories · {totalTools} screens
+                            </div>
+                            <h2 className="font-[family-name:var(--font-display)] text-base font-semibold text-slate-900 dark:text-slate-100">
+                              {group.title}
+                            </h2>
+                          </div>
+                          <span className="w-8 h-8 rounded-lg bg-slate-100 dark:bg-slate-900 text-blue-600 dark:text-blue-400 flex items-center justify-center shrink-0">
+                            <Icon className="w-4 h-4" />
+                          </span>
+                        </div>
+
+                        <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                          {group.summary}
+                        </p>
+
+                        {/* Sub-Category Quick Links */}
+                        <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80 space-y-1">
+                          {group.subGroups.map((sg) => {
+                            const firstTool = sg.tools[0];
+                            return (
+                              <button
+                                key={sg.id}
+                                type="button"
+                                onClick={() => firstTool && onSelectTab(firstTool.id)}
+                                className="w-full px-2.5 py-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-900 flex items-center justify-between gap-2 text-left cursor-pointer transition-colors group"
+                              >
+                                <div className="min-w-0">
+                                  <div className="text-xs font-semibold text-slate-800 dark:text-slate-200 group-hover:text-blue-600 dark:group-hover:text-blue-400 truncate">
+                                    {sg.title}
+                                  </div>
+                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                                    {sg.tools.slice(0, 3).map((t) => t.label).join(' · ')}
+                                  </div>
+                                </div>
+                                <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-600 shrink-0" />
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => onSelectTab(group.defaultTab)}
+                        className="w-full h-8 px-3 rounded-lg bg-slate-900 dark:bg-slate-100 hover:bg-blue-600 dark:hover:bg-blue-500 text-white dark:text-slate-950 dark:hover:text-white text-xs font-semibold inline-flex items-center justify-between cursor-pointer transition-colors"
+                      >
+                        <span>Open {group.shortTitle}</span>
+                        <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                      </button>
+                    </div>
+                  );
+                })}
+              </section>
 
               {/* 1-Click Job Workflows Strip */}
               {jobWorkflows.length > 0 && (
@@ -2121,7 +2192,7 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
                 <section className="space-y-2.5">
                   <div className="flex items-center justify-between gap-2">
                     <h2 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                      Pinned &amp; Recent Stations
+                      Pinned &amp; Recent Screens
                     </h2>
                     {pinnedKeys.join(',') !== DEFAULT_STARTER_PINS.join(',') && (
                       <button
@@ -2166,78 +2237,6 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
                   </div>
                 </section>
               )}
-
-              {/* Full Categorized Station Matrix */}
-              <section className="space-y-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                    All Polymerized Stations &amp; Tools ({visibleCount})
-                  </h2>
-                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                    Click any item to launch inline inside this screen
-                  </span>
-                </div>
-
-                {filteredGroups.map((grp) => (
-                  <div
-                    key={`overview:${grp.id}`}
-                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 overflow-hidden"
-                  >
-                    <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/50 flex flex-wrap items-baseline justify-between gap-2">
-                      <div className="min-w-0">
-                        <h3 className="text-xs font-semibold text-slate-900 dark:text-slate-100">
-                          {grp.indexCode}. {grp.title}
-                        </h3>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                          {grp.summary}
-                        </p>
-                      </div>
-                      <span className="font-mono tabular-nums text-[11px] text-slate-500 dark:text-slate-400 shrink-0">
-                        {grp.items.length} items
-                      </span>
-                    </div>
-
-                    <div className="bg-slate-100 dark:bg-slate-800/80 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-px">
-                      {grp.items.map((item) => {
-                        const ready = isTileReady(item.requiresLink);
-                        return (
-                          <button
-                            key={`card:${item.key}`}
-                            type="button"
-                            onClick={() => launchAndTrack(item.key, item.onSelect)}
-                            className="bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-900 px-3.5 py-3 text-left flex flex-col justify-between gap-1.5 transition-colors cursor-pointer group"
-                          >
-                            <div className="space-y-0.5 min-w-0">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-xs font-semibold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 truncate">
-                                  {item.title}
-                                </span>
-                                <ArrowUpRight className="w-3.5 h-3.5 text-slate-400 group-hover:text-blue-600 shrink-0" />
-                              </div>
-                              <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
-                                {item.detail}
-                              </p>
-                            </div>
-                            <div className="text-[10px] text-slate-400 dark:text-slate-500 flex items-center gap-1.5 pt-0.5">
-                              <span>{item.kindLabel}</span>
-                              <span aria-hidden="true">·</span>
-                              <span className="truncate">{item.subtitle}</span>
-                              {ready && item.requiresLink !== 'none' && (
-                                <>
-                                  <span aria-hidden="true">·</span>
-                                  <span className="text-emerald-600 dark:text-emerald-400 font-medium shrink-0">
-                                    Live
-                                  </span>
-                                </>
-                              )}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </section>
             </div>
           ) : activeTab === 'all-features' ? (
             <AllFeaturesMenuView
@@ -2250,58 +2249,6 @@ export const PolymerizedCommandHub: React.FC<PolymerizedCommandHubProps> = ({
             />
           ) : (
             <div className={`mx-auto ${stageFullScreen ? 'w-full max-w-none' : 'max-w-7xl'}`}>
-              {/* Compact Inline Back-to-Overview Breadcrumb when inside a station */}
-              <div className="mb-3 pb-2.5 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <button
-                    type="button"
-                    onClick={() => onSelectTab('master-menu')}
-                    className="h-7 px-2 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-300 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer shrink-0"
-                  >
-                    <ChevronLeft className="w-3.5 h-3.5" />
-                    <span>Overview</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => onSelectTab('all-features')}
-                    className="h-7 px-2 rounded-md border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-xs font-medium text-slate-700 dark:text-slate-300 inline-flex items-center gap-1 whitespace-nowrap cursor-pointer shrink-0"
-                  >
-                    <LayoutGrid className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                    <span>All Tools</span>
-                  </button>
-                  <span className="text-xs text-slate-400" aria-hidden="true">/</span>
-                  <h2 className="font-[family-name:var(--font-display)] text-sm sm:text-base font-semibold text-slate-900 dark:text-slate-100 truncate">
-                    {activeStationMeta.title}
-                  </h2>
-                </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="hidden sm:inline text-[11px] font-mono text-slate-500 dark:text-slate-400 truncate">
-                    {activeStationMeta.shortTag}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setStageFullScreen((v) => !v)}
-                    className={`h-7 px-2.5 rounded-md border text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors ${
-                      stageFullScreen
-                        ? 'border-blue-600 bg-blue-600 text-white hover:bg-blue-700'
-                        : 'border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-900 text-slate-700 dark:text-slate-200'
-                    }`}
-                  >
-                    {stageFullScreen ? (
-                      <>
-                        <Minimize2 className="w-3.5 h-3.5" />
-                        <span>Exit Full Screen</span>
-                      </>
-                    ) : (
-                      <>
-                        <Maximize2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
-                        <span>Full Screen</span>
-                      </>
-                    )}
-                  </button>
-                </div>
-              </div>
-
               {activeWorkbench}
             </div>
           )}

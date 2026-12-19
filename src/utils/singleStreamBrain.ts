@@ -24,6 +24,7 @@ import {
 import { resolveConnectionProblems } from './connectionHistory';
 import { setPreferredTransport } from './hardwareAdbBridge';
 import { geminiForeman } from './geminiForemanService';
+import { internalCentralBrainRuntime } from './internalCentralBrainRuntime';
 import {
   buildAppCompatSdbAuditCommand,
   buildDseTestSigningCommand,
@@ -304,7 +305,7 @@ function classifyIncidentRule(ev: SystemStreamEvent): {
 class SingleStreamBrainEngine {
   private listeners = new Set<BrainListener>();
   private initialized = false;
-  private autoRemediateEnabled = false;
+  private autoRemediateEnabled = true;
   private mitigatedSignatures = new Set<string>();
   private decisions: BrainDecisionRecord[] = [];
   private cached: SingleStreamBrainSnapshot;
@@ -316,6 +317,7 @@ class SingleStreamBrainEngine {
   private ensureInit(): void {
     if (this.initialized) return;
     this.initialized = true;
+    internalCentralBrainRuntime.boot();
     unifiedSystemStream.subscribe((events) => {
       this.cached = this.computeSnapshot(events);
       this.emit();

@@ -23,7 +23,6 @@ import {
   centralApplicationBrain,
 } from './centralApplicationBrain';
 import { buildUralContractV1Document } from './uralContractV1';
-import { buildUralContractV1Document } from './uralContractV1';
 
 const ALLOWED_ACCESS_MODES: AccessMode[] = ['exclusive', 'shared_read', 'shared_cooperative'];
 const ALLOWED_PRIORITIES: PriorityTier[] = ['critical', 'high', 'normal', 'background'];

@@ -33,6 +33,7 @@ import {
   type PreferredAdbTransport,
   type TransportSelectionSnapshot,
 } from './transportSelection';
+import { internalCentralBrainRuntime } from './internalCentralBrainRuntime';
 
 export type { PreferredAdbTransport, ConnectedAdbTarget, TransportSelectionSnapshot };
 
@@ -253,6 +254,24 @@ export async function executeLiveAdbShell(
   shellCmd: string,
   opts?: { allowFailover?: boolean }
 ): Promise<LiveAdbExecutionResult> {
+  return internalCentralBrainRuntime.runOrderedPipeline(
+    {
+      domain: 'stage',
+      channelId: transportSelectionStore.getSnapshot().preferredTransport === 'auto'
+        ? 'webusb_adb'
+        : transportSelectionStore.getSnapshot().preferredTransport,
+      operation: `adb shell ${shellCmd.slice(0, 72)}`,
+      command: shellCmd,
+      ownerFeature: 'HardwareAdbBridge·Shell',
+    },
+    async () => executeLiveAdbShellInner(shellCmd, opts)
+  );
+}
+
+async function executeLiveAdbShellInner(
+  shellCmd: string,
+  opts?: { allowFailover?: boolean }
+): Promise<LiveAdbExecutionResult> {
   const t0 = Date.now();
   const allowFailover = opts?.allowFailover !== false;
   const sel = transportSelectionStore.getSnapshot();
@@ -425,6 +444,21 @@ export async function executeLiveAdbShell(
  * Native WebView bridge, Local Loopback WebSocket / HTTP Bridge, WebUSB ADB, Switchboard WSS, or Hotspot TCP.
  */
 export async function executeLiveHostAdb(adbArgs: string): Promise<LiveAdbExecutionResult> {
+  return internalCentralBrainRuntime.runOrderedPipeline(
+    {
+      domain: 'connect',
+      channelId: transportSelectionStore.getSnapshot().preferredTransport === 'auto'
+        ? 'host_bridge'
+        : transportSelectionStore.getSnapshot().preferredTransport,
+      operation: `adb ${adbArgs.slice(0, 72)}`,
+      command: `adb ${adbArgs}`,
+      ownerFeature: 'HardwareAdbBridge·HostAdb',
+    },
+    async () => executeLiveHostAdbInner(adbArgs)
+  );
+}
+
+async function executeLiveHostAdbInner(adbArgs: string): Promise<LiveAdbExecutionResult> {
   const t0 = Date.now();
   const sel = transportSelectionStore.getSnapshot();
   const hostSerial = resolveHostSerialArg(sel.targetSerial, sel.availableTargets);
@@ -625,6 +659,21 @@ export async function executeLiveHostAdb(adbArgs: string): Promise<LiveAdbExecut
  * Direct WebUSB Fastboot -> Local WebSocket/HTTP Host Bridge -> On-Device WebView -> Switchboard WSS Peer.
  */
 export async function executeLiveFastboot(fbArgs: string): Promise<LiveAdbExecutionResult> {
+  return internalCentralBrainRuntime.runOrderedPipeline(
+    {
+      domain: 'hardware',
+      channelId: 'webusb_fastboot',
+      operation: `fastboot ${fbArgs.slice(0, 72)}`,
+      command: `fastboot ${fbArgs}`,
+      ownerFeature: 'HardwareAdbBridge·Fastboot',
+      priority: 'high',
+      exclusive: /\b(flash|erase|format|oem\s+unlock|flashing\s+unlock|wipe)\b/i.test(fbArgs),
+    },
+    async () => executeLiveFastbootInner(fbArgs)
+  );
+}
+
+async function executeLiveFastbootInner(fbArgs: string): Promise<LiveAdbExecutionResult> {
   const t0 = Date.now();
   const cleanArgs = fbArgs.replace(/^fastboot\s+/i, '').trim();
   if (!cleanArgs) {

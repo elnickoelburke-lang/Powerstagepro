@@ -107,8 +107,6 @@ import { AppleItunesUnpairModal } from './components/AppleItunesUnpairModal';
 import { DualPlaneCommandBarModal } from './components/DualPlaneCommandBarModal';
 import { UnifiedCommandConsole } from './components/UnifiedCommandConsole';
 const SdkOemHubView = React.lazy(() => import('./components/SdkOemHubView').then((m) => ({ default: m.SdkOemHubView })));
-const ResourceArbitrationHub = React.lazy(() => import('./components/ResourceArbitrationHub').then((m) => ({ default: m.ResourceArbitrationHub })));
-const ResourceArbitrationHub = React.lazy(() => import('./components/ResourceArbitrationHub').then((m) => ({ default: m.ResourceArbitrationHub })));
 import { PowerStageApiStudioModal } from './components/PowerStageApiStudioModal';
 import { hotspotControlService } from './utils/hotspotControlService';
 import { HardwareBootRomLabModal } from './components/HardwareBootRomLabModal';
@@ -138,6 +136,8 @@ const FileTransferWorkbench = React.lazy(() => import('./components/FileTransfer
 const CustomLauncherInjectorWorkbench = React.lazy(() => import('./components/CustomLauncherInjectorWorkbench').then((m) => ({ default: m.CustomLauncherInjectorWorkbench })));
 const JobWorkflowsWorkbench = React.lazy(() => import('./components/JobWorkflowsWorkbench').then((m) => ({ default: m.JobWorkflowsWorkbench })));
 const MdmPolicyWorkflowStudio = React.lazy(() => import('./components/MdmPolicyWorkflowStudio').then((m) => ({ default: m.MdmPolicyWorkflowStudio })));
+const UnifiedScannerPairingHub = React.lazy(() => import('./components/UnifiedScannerPairingHub').then((m) => ({ default: m.UnifiedScannerPairingHub })));
+import { internalCentralBrainRuntime } from './utils/internalCentralBrainRuntime';
 import {
   executeCustomLauncherInjection,
   loadLauncherInjectionConfig,
@@ -725,6 +725,11 @@ export default function App() {
   const handleTabChange = (newTab: TabKey) => {
     setIsMobileSidebarOpen(false);
     if (newTab === 'all-features') {
+      internalCentralBrainRuntime.routeUiIntent({
+        domain: 'system',
+        intentType: 'navigate_tab',
+        target: 'all-features',
+      });
       if (bridgeGateStatusRef.current !== 'locked' && bridgeGateStatusRef.current !== 'probing_startup') {
         pushCurrentNavSnapshot();
       }
@@ -742,6 +747,11 @@ export default function App() {
     }
     const canonical = resolveCanonicalTab(newTab);
     const nextGroupId = findGroupForTab(canonical).id;
+    internalCentralBrainRuntime.routeUiIntent({
+      domain: canonical === 'master-menu' ? 'system' : nextGroupId,
+      intentType: 'navigate_tab',
+      target: canonical,
+    });
     if (canonical === 'master-menu') {
       setActiveOverlayTab(null);
       setActiveTab('master-menu');
@@ -812,8 +822,9 @@ export default function App() {
     handleOpenHomeScreen();
   };
 
-  // Listen for Connection History open requests + keep ThemeContext preferences intact (removed forced light-mode override)
+  // Boot Stage 1 (URAL v1.0) -> Stage 2 (CAB) ordered runtime immediately on app mount
   useEffect(() => {
+    internalCentralBrainRuntime.boot();
     const onOpenConnHistory = () => setIsConnectionHistoryOpen(true);
     window.addEventListener('powerstage:open-connection-history', onOpenConnHistory);
     return () => {
@@ -1062,6 +1073,11 @@ export default function App() {
   };
 
   const handleOpenCentralModal = (modalId: CentralModalActionId) => {
+    internalCentralBrainRuntime.routeUiIntent({
+      domain: activeGroupId,
+      intentType: 'open_modal',
+      target: modalId,
+    });
     geminiForeman.recordAction(`Opened Central Modal: ${modalId}`);
     switch (modalId) {
       case 'command_bus':
@@ -1244,6 +1260,12 @@ export default function App() {
   };
 
   const handleExecuteDirectAction = (action: DirectCommandActionMeta) => {
+    internalCentralBrainRuntime.routeUiIntent({
+      domain: activeGroupId,
+      intentType: 'direct_action',
+      target: action.id,
+      detail: action.kind,
+    });
     const pkg = adminState.componentName.split('/')[0] || 'com.powerstage.staging';
     setIsMobileSidebarOpen(false);
     void (async () => {
@@ -3361,6 +3383,18 @@ export default function App() {
           />
         )}
 
+        {/* TAB: UNIFIED DEVICE SCANNER & PAIRING HUB (USB · mDNS · LAN · BLE · HID · QR · IMEI) */}
+        {activeTab === 'scanner-pairing' && (
+          <UnifiedScannerPairingHub
+            selectedProfile={selectedProfile}
+            targetPlatform={targetPlatform}
+            onSelectDeviceSerial={(serial) => {
+              addTelemetry('action', 'Device', `Locked target device serial: ${serial}`);
+            }}
+            onLogTelemetry={(level, msg, cmd) => addTelemetry(level, 'Device', msg, cmd)}
+          />
+        )}
+
         {/* TAB: 1-SCREEN SHOP INTAKE-TO-CERTIFICATE WIZARD */}
         {activeTab === 'shop-intake' && (
           <ShopIntakeWizard
@@ -3368,32 +3402,6 @@ export default function App() {
             targetPlatform={targetPlatform}
             onLogTelemetry={(level, msg, cmd) => addTelemetry(level, 'Device', msg, cmd)}
           />
-        )}
-
-        {/* TAB: UNIFIED RESOURCE ARBITRATION LAYER (URAL v1.0) & CENTRAL APPLICATION BRAIN (CAB) */}
-        {activeTab === 'resource-arbitration' && (
-          <React.Suspense
-            fallback={
-              <div className="p-8 text-center text-xs font-mono text-zinc-500">
-                Loading URAL v1.0 &amp; Central Application Brain…
-              </div>
-            }
-          >
-            <ResourceArbitrationHub />
-          </React.Suspense>
-        )}
-
-        {/* TAB: UNIFIED RESOURCE ARBITRATION LAYER (URAL v1.0) & CENTRAL APPLICATION BRAIN (CAB) */}
-        {activeTab === 'resource-arbitration' && (
-          <React.Suspense
-            fallback={
-              <div className="p-8 text-center text-xs font-mono text-zinc-500">
-                Loading URAL v1.0 &amp; Central Application Brain…
-              </div>
-            }
-          >
-            <ResourceArbitrationHub />
-          </React.Suspense>
         )}
 
         {/* TAB: 1-CLICK JOB WORKFLOWS BUILDER */}

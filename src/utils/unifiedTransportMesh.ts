@@ -32,6 +32,7 @@ import { hotspotControlService } from './hotspotControlService';
 import { channelIdToProtocolId, networkTransportClient } from './networkTransportClient';
 import { buildProtocolHandshakePacket, type PrivilegeAuthorityLevel } from './pairAdbElevatePipeline';
 import { unifiedSystemStream } from './unifiedSystemStream';
+import { internalCentralBrainRuntime } from './internalCentralBrainRuntime';
 
 export type MeshLaneRole = 'primary' | 'standby' | 'ready' | 'offline' | 'unsupported';
 
@@ -491,7 +492,17 @@ class UnifiedTransportMeshCoordinator {
       const lane = liveShellLanes[i];
       attempted.push(lane.channelId);
 
-      const bridgeRes = await this.dispatchOnSpecificChannel(lane.channelId, command);
+      const lease = internalCentralBrainRuntime.acquireTransportLease({
+        channelId: lane.channelId,
+        command,
+        ownerFeature: `mesh:${lane.channelId}`,
+      });
+      let bridgeRes;
+      try {
+        bridgeRes = await this.dispatchOnSpecificChannel(lane.channelId, command);
+      } finally {
+        internalCentralBrainRuntime.releaseTransportLease(lease);
+      }
       if (bridgeRes.ok) {
         const failoverTriggered = i > 0;
         const recoveredFrom = failoverTriggered ? liveShellLanes[0].channelId : undefined;
@@ -642,6 +653,7 @@ class UnifiedTransportMeshCoordinator {
     };
     this.failoverHistory = [evt, ...this.failoverHistory].slice(0, 20);
     this.emit();
+    internalCentralBrainRuntime.reportTransportFailover(fromChannel, toChannel, reason);
     unifiedSystemStream.publish({
       sourceTool: 'UnifiedTransportMesh',
       plane: 'sctp',

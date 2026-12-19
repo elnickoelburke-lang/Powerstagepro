@@ -69,24 +69,12 @@ export const GlobalCommandPalette: React.FC<GlobalCommandPaletteProps> = ({
         onSelect: () => onNavigateTab('all-features'),
       },
       {
-        id: 'qa-resource-arbitration',
-        label: 'URAL v1.0 & Central Application Brain (CAB)',
-        subtitle:
-          'Independent Unified Resource Arbitration Layer (8 capabilities, v1.0 contract) & Central Application Brain orchestrator',
+        id: 'qa-scanner-pairing',
+        label: 'Unified Scanner & Pairing Hub (USB · mDNS · LAN · BLE · QR · IMEI)',
+        subtitle: 'All device scanning and pairing methods merged into one screen',
         section: 'Quick Actions',
-        keywords:
-          'ural cab central application brain arbitration layer nexus control omni strata semantlink device adapters contract conflict',
-        onSelect: () => onNavigateTab('resource-arbitration'),
-      },
-      {
-        id: 'qa-resource-arbitration',
-        label: 'URAL v1.0 & Central Application Brain (CAB)',
-        subtitle:
-          'Independent Unified Resource Arbitration Layer (8 capabilities, v1.0 contract) & Central Application Brain orchestrator',
-        section: 'Quick Actions',
-        keywords:
-          'ural cab central application brain arbitration layer nexus control omni strata semantlink device adapters contract conflict',
-        onSelect: () => onNavigateTab('resource-arbitration'),
+        keywords: 'scan scanner pair pairing usb mdns wireless adb radar wol ble bluetooth hid qr optical barcode imei',
+        onSelect: () => onNavigateTab('scanner-pairing'),
       },
       {
         id: 'qa-shop-intake',

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Standard Android ADB interface (class 0xFF, subclass 0x42, protocol 0x01) -->
+    <usb-device class="255" subclass="66" protocol="1" />
+    <!-- Standard Android Fastboot interface (class 0xFF, subclass 0x42, protocol 0x03) -->
+    <usb-device class="255" subclass="66" protocol="3" />
+
+    <!-- Qualcomm EDL 9008 / Sahara & Firehose (VID 0x05C6 = 1478, PID 0x9008 = 36872) -->
+    <usb-device vendor-id="1478" product-id="36872" />
+    <!-- MediaTek BROM / Preloader (VID 0x0E8D = 3725) -->
+    <usb-device vendor-id="3725" />
+    <!-- Samsung Download / Odin / LOKE (VID 0x04E8 = 1256) -->
+    <usb-device vendor-id="1256" />
+    <!-- Google Pixel / Nexus (VID 0x18D1 = 6353) -->
+    <usb-device vendor-id="6353" />
+    <!-- Apple iOS / iPadOS usbmuxd (VID 0x05AC = 1452) -->
+    <usb-device vendor-id="1452" />
+
+    <!-- USB-Serial / UART / CDC-ACM adapters for bench diagnostics & AT modems -->
+    <!-- USB CDC-ACM standard class (0x02 = 2) -->
+    <usb-device class="2" />
+    <!-- FTDI FT232R/FT2232 (VID 0x0403 = 1027) -->
+    <usb-device vendor-id="1027" />
+    <!-- Silicon Labs CP210x (VID 0x10C4 = 4292) -->
+    <usb-device vendor-id="4292" />
+    <!-- WCH CH340/CH341 (VID 0x1A86 = 6790) -->
+    <usb-device vendor-id="6790" />
+    <!-- Prolific PL2303 (VID 0x067B = 1659) -->
+    <usb-device vendor-id="1659" />
+
+    <!-- USB MTP/PTP Imaging (class 0x06 = 6) and HID bench scanners/peripherals (class 0x03 = 3) -->
+    <usb-device class="6" />
+    <usb-device class="3" />
+</resources>

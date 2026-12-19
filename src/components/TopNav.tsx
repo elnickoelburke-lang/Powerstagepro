@@ -40,6 +40,7 @@ import { PowerStageLogo } from './PowerStageLogo';
 import { CompatibilityReport, WizardExitTriggerConfig, DeviceAdminState, DeviceDeveloperState } from '../types';
 import {
   WORKSPACE_GROUPS,
+  findGroupForTab,
   type WorkspaceGroupId,
 } from '../constants/workspaceCatalog';
 import { ConnectionSelectorPill } from './ConnectionSelectorDrawer';
@@ -124,7 +125,7 @@ export type TabKey =
   | 'job-workflows'
   | 'mdm-studio'
   | 'shop-intake'
-  | 'resource-arbitration'
+  | 'scanner-pairing'
   | 'all-features';
 
 export interface SubTabDefinition {
@@ -664,6 +665,7 @@ export function getObjectiveForTab(tab: TabKey): ObjectiveKey {
     case 'custom-launcher':
     case 'job-workflows':
     case 'it-breakthrough':
+    case 'scanner-pairing':
       return 'single';
 
     case 'refurb':
@@ -830,6 +832,11 @@ export const TopNav: React.FC<TopNavProps> = ({
     }
   };
 
+  const activeCategoryGroup =
+    activeTab === 'master-menu' || activeTab === 'all-features'
+      ? null
+      : findGroupForTab(activeTab);
+
   return (
     <header className="sticky top-0 z-40 w-full max-w-full transition-colors duration-150 select-none border-b border-slate-200/90 dark:border-slate-800/90 bg-white/95 dark:bg-slate-950/95 backdrop-blur-md text-slate-900 dark:text-slate-100">
       <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between gap-4 sm:gap-8 min-w-0">
@@ -874,89 +881,29 @@ export const TopNav: React.FC<TopNavProps> = ({
           )}
         </div>
 
-        {/* Zone 2: Concise Single-Line Core Station Links */}
+        {/* Zone 2: 5 Categorized Top-Level Workspace Tabs */}
         {!isBridgeLocked && (
           <nav
-            aria-label="Primary stations"
+            aria-label="Primary workspace categories"
             className="hidden md:flex items-center gap-6 text-xs font-medium text-slate-600 dark:text-slate-400 shrink-0"
           >
-            <button
-              type="button"
-              onClick={() => onTabChange('master-menu')}
-              className={`hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                activeTab === 'master-menu'
-                  ? 'text-blue-600 dark:text-blue-400 font-semibold'
-                  : 'hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
-            >
-              Overview
-            </button>
-            <button
-              type="button"
-              onClick={() => onTabChange('all-features')}
-              className={`hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                activeTab === 'all-features'
-                  ? 'text-blue-600 dark:text-blue-400 font-semibold'
-                  : 'hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
-            >
-              All Tools
-            </button>
-            <button
-              type="button"
-              onClick={() => onTabChange('shop-intake')}
-              className={`hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                activeTab === 'shop-intake'
-                  ? 'text-blue-600 dark:text-blue-400 font-semibold'
-                  : 'hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
-            >
-              Shop Intake
-            </button>
-            <button
-              type="button"
-              onClick={() => onTabChange('staging')}
-              className={`hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                activeTab === 'staging'
-                  ? 'text-blue-600 dark:text-blue-400 font-semibold'
-                  : 'hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
-            >
-              Staging
-            </button>
-            <button
-              type="button"
-              onClick={() => onTabChange('file-transfer')}
-              className={`hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                activeTab === 'file-transfer'
-                  ? 'text-blue-600 dark:text-blue-400 font-semibold'
-                  : 'hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
-            >
-              File Transfer
-            </button>
-            <button
-              type="button"
-              onClick={() => onTabChange('command-console')}
-              className={`hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                activeTab === 'command-console'
-                  ? 'text-blue-600 dark:text-blue-400 font-semibold'
-                  : 'hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
-            >
-              Console
-            </button>
-            <button
-              type="button"
-              onClick={() => onTabChange('nist')}
-              className={`hover:underline underline-offset-4 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                activeTab === 'nist'
-                  ? 'text-blue-600 dark:text-blue-400 font-semibold'
-                  : 'hover:text-slate-900 dark:hover:text-slate-100'
-              }`}
-            >
-              Sanitize
-            </button>
+            {WORKSPACE_GROUPS.map((group) => {
+              const isSelected = activeCategoryGroup?.id === group.id;
+              return (
+                <button
+                  key={group.id}
+                  type="button"
+                  onClick={() => onTabChange(group.defaultTab)}
+                  className={`py-1 transition-colors whitespace-nowrap shrink-0 cursor-pointer border-b-2 ${
+                    isSelected
+                      ? 'border-blue-600 dark:border-blue-400 text-blue-600 dark:text-blue-400 font-semibold'
+                      : 'border-transparent hover:text-slate-900 dark:hover:text-slate-100 hover:border-slate-300 dark:hover:border-slate-700'
+                  }`}
+                >
+                  {group.shortTitle}
+                </button>
+              );
+            })}
           </nav>
         )}
 

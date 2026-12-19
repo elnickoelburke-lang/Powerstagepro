@@ -81,6 +81,7 @@ import {
 import { NETWORK_TRANSPORT_CATALOG } from './networkTransportProtocols';
 import { unifiedSystemStream, type UnifiedStreamPlane } from './unifiedSystemStream';
 import { sharedUmcfEngine } from './powerStageUmcfEngine';
+import { internalCentralBrainRuntime } from './internalCentralBrainRuntime';
 
 export type UnifiedBridgeChannelId =
   | 'native_webview'
@@ -1519,6 +1520,29 @@ class UnifiedConsoleBridgeManager {
       hostConfig?: HostBridgeConfig;
     }
   ): Promise<{ ok: boolean; message: string }> {
+    return internalCentralBrainRuntime.runOrderedPipeline(
+      {
+        domain: 'connect',
+        channelId,
+        operation: `connect:${channelId}`,
+        ownerFeature: `ConsoleBridge·Connect(${channelId})`,
+        priority: 'high',
+      },
+      async () => this.connectChannelInner(channelId, opts)
+    );
+  }
+
+  private async connectChannelInner(
+    channelId: UnifiedBridgeChannelId,
+    opts?: {
+      baudRate?: SerialBaudRate;
+      roomCode?: string;
+      roomRole?: SwitchboardPeerRole;
+      deviceName?: string;
+      preferExisting?: boolean;
+      hostConfig?: HostBridgeConfig;
+    }
+  ): Promise<{ ok: boolean; message: string }> {
     try {
       switch (channelId) {
         case 'webusb_adb': {
@@ -2226,6 +2250,46 @@ class UnifiedConsoleBridgeManager {
   }
 
   public async executeCommand(
+    rawInput: string,
+    options?: {
+      preferredPlane?: ConsolePlaneSelection;
+      hostConfig?: HostBridgeConfig;
+      hotspotTarget?: { ip: string; port: number };
+      safetyConfirmed?: boolean;
+      sourceLabel?: string;
+      onAppAction?: (
+        actionCommand: string
+      ) => { ok: boolean; message: string } | Promise<{ ok: boolean; message: string }>;
+    }
+  ): Promise<DualPlaneCommandResult> {
+    const channelKey =
+      options?.preferredPlane === 'fastboot'
+        ? 'webusb_fastboot'
+        : options?.preferredPlane === 'serial'
+          ? 'webserial_at'
+          : options?.preferredPlane === 'ios'
+            ? 'apple_usbmuxd'
+            : options?.preferredPlane === 'switchboard'
+              ? 'switchboard_wss'
+              : options?.preferredPlane === 'hotspot'
+                ? 'hotspot_tcp'
+                : options?.preferredPlane === 'host' || options?.preferredPlane === 'powershell'
+                  ? 'host_bridge'
+                  : 'webusb_adb';
+
+    return internalCentralBrainRuntime.runOrderedPipeline(
+      {
+        domain: options?.preferredPlane === 'fastboot' ? 'hardware' : 'connect',
+        channelId: channelKey,
+        operation: `console:${rawInput.trim().slice(0, 72)}`,
+        command: rawInput.trim(),
+        ownerFeature: options?.sourceLabel || 'UnifiedConsoleBridge',
+      },
+      async () => this.executeCommandInner(rawInput, options)
+    );
+  }
+
+  private async executeCommandInner(
     rawInput: string,
     options?: {
       preferredPlane?: ConsolePlaneSelection;

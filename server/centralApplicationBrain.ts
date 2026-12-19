@@ -157,7 +157,7 @@ const INTENT_PRESET_CATALOG: CentralBrainSnapshot['intentPresets'] = [
 
 export class CentralApplicationBrain {
   private engine: ResourceArbitrationEngine;
-  private mode: BrainOperatingMode = 'supervised';
+  private mode: BrainOperatingMode = 'autonomous';
   private tickCount = 0;
   private lastTickIso: string | null = null;
   private readonly autoTickIntervalMs = 15_000;

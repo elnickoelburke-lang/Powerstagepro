@@ -1,0 +1,48 @@
+name: Build Optional Native Android APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      app_url:
+        description: 'Hosted PowerStage Pro URL to wrap inside the APK'
+        required: false
+        default: 'https://ais-pre-rvyqiccrzxhchapexj4hap-569423774740.asia-southeast1.run.app'
+  push:
+    paths:
+      - 'android-native/**'
+      - '.github/workflows/build-native-android-apk.yml'
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Build Debug APK
+        working-directory: android-native
+        run: |
+          APP_URL="${{ github.event.inputs.app_url }}"
+          if [ -n "$APP_URL" ]; then
+            gradle assembleDebug -PPOWERSTAGE_APP_URL="$APP_URL"
+          else
+            gradle assembleDebug
+          fi
+
+      - name: Upload Native Android APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: powerstage-pro-native-debug-apk
+          path: android-native/app/build/outputs/apk/debug/*.apk
+          retention-days: 30

@@ -324,6 +324,26 @@ export const WebApkLinkModal: React.FC<WebApkLinkModalProps> = ({
             </div>
           </div>
 
+          {/* Optional Native Android APK Add-On */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+            <div className="space-y-0.5">
+              <div className="font-semibold text-slate-900">
+                Optional Add-On: Native Android APK Project (v2.0 Extended Hardware)
+              </div>
+              <p className="text-[11px] text-slate-600 leading-relaxed">
+                Optional for Android staging devices needing native Wi-Fi mDNS, extended USB-OTG (ADB, Fastboot bulk, EDL/BROM/Odin, USB-Serial/HID), BLE &amp; NFC reader mode, LAN/Wake-on-LAN, battery/sensor/torch QC, Device Admin posture, and keep-alive sessions. Includes Kotlin source + GitHub Actions auto-build workflow.
+              </p>
+            </div>
+            <a
+              href="/api/native-apk/addon-project.zip"
+              download="powerstage-pro-native-android-addon.zip"
+              className="px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-center"
+            >
+              <Download className="w-3.5 h-3.5" />
+              <span>Download Add-On (.zip)</span>
+            </a>
+          </div>
+
           {onOpenZeroTouch && (
             <div className="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-white border border-slate-200">
               <div>

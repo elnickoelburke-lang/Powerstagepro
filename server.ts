@@ -16,6 +16,7 @@ import { createSdkGatewayRouter } from './server/sdkGatewayRouter';
 import { createNetworkTransportRouter } from './server/networkTransportGateway';
 import { createOsiStackRouter } from './server/osiStackGateway';
 import { createResourceArbitrationRouter } from './server/resourceArbitrationRouter';
+import { createNativeAndroidAddonRouter } from './server/nativeAndroidAddonRouter';
 import { attachWsSwitchboard } from './server/wsSwitchboard';
 import { dispatchFleetWebhooks } from './server/fleetWebhookEngine';
 import {
@@ -3490,6 +3491,7 @@ app.get('/api/samsung/acme-directory', async (req: Request, res: Response): Prom
 // SemantLink all consume the exact same neutral REST contract.
 // =========================================================================
 app.use('/api/v1/arbitration', createResourceArbitrationRouter());
+app.use('/api/native-apk', createNativeAndroidAddonRouter());
 
 // =========================================================================
 // PowerStage Pro Custom REST API v1 (/api/v1/*)
